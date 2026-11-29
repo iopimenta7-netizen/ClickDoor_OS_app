@@ -31,6 +31,108 @@ export function formatBRL(value) {
   }).format(num);
 }
 
+export function formatBRLInput(value, { allowEmpty = false } = {}) {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num <= 0) {
+    return allowEmpty ? '' : formatBRL(0);
+  }
+  return formatBRL(num);
+}
+
+export function parseBRLInput(raw) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : 0;
+  }
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  if (!digits) return 0;
+  return Number(digits) / 100;
+}
+
+export function maskBRLInputElement(el, { allowEmpty = false } = {}) {
+  if (!el) return 0;
+  const digits = String(el.value ?? '').replace(/\D/g, '');
+  if (!digits || (allowEmpty && Number(digits) === 0)) {
+    el.value = allowEmpty ? '' : formatBRL(0);
+    return 0;
+  }
+  const val = Number(digits) / 100;
+  el.value = formatBRL(val);
+  try {
+    const len = el.value.length;
+    el.setSelectionRange(len, len);
+  } catch {
+    // ignore selection errors on unsupported input types
+  }
+  return val;
+}
+
+export function capitalizeWordsPreserve(str) {
+  return String(str ?? '').replace(
+    /(^|[\s(\-\/])([a-zà-öø-ÿ])/g,
+    (_, prefix, ch) => prefix + ch.toUpperCase()
+  );
+}
+
+export function capitalizeSentencesPreserve(str) {
+  return String(str ?? '').replace(
+    /(^|[.!?\n]\s*)([a-zà-öø-ÿ])/g,
+    (_, prefix, ch) => prefix + ch.toUpperCase()
+  );
+}
+
+export function applyAutoCapitalize(el) {
+  if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return;
+  if (el.dataset?.noCap === 'true' || el.dataset?.currency) return;
+  if (el.closest('#fb-cfg-form')) return;
+
+  if (el.tagName === 'INPUT') {
+    const type = String(el.type || 'text').toLowerCase();
+    if (
+      ['email', 'password', 'number', 'date', 'time', 'url', 'hidden', 'checkbox', 'radio', 'file'].includes(
+        type
+      )
+    ) {
+      return;
+    }
+  }
+
+  const prev = el.value;
+  if (!prev) return;
+
+  let next;
+  if (
+    el.name === 'id' ||
+    el.name === 'clientState' ||
+    el.name === 'state' ||
+    el.dataset?.uppercase === 'true'
+  ) {
+    next = prev.toUpperCase();
+  } else if (el.tagName === 'TEXTAREA') {
+    next = capitalizeSentencesPreserve(prev);
+  } else {
+    next = capitalizeWordsPreserve(prev);
+  }
+
+  if (next !== prev) {
+    let start = null;
+    let end = null;
+    try {
+      start = el.selectionStart;
+      end = el.selectionEnd;
+    } catch {
+      // ignore
+    }
+    el.value = next;
+    if (start !== null && end !== null) {
+      try {
+        el.setSelectionRange(start, end);
+      } catch {
+        // ignore
+      }
+    }
+  }
+}
+
 export function formatTimestamp(ts) {
   if (!ts) return '—';
   try {

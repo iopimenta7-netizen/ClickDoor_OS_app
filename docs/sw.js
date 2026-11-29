@@ -1,4 +1,4 @@
-const CACHE_NAME = 'clickdoor-desktop-v6';
+const CACHE_NAME = 'clickdoor-desktop-v7';
 const SHELL_ASSETS = [
   './',
   './index.html',

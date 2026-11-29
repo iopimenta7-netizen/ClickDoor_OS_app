@@ -3,8 +3,11 @@ import {
   computeOrderTotals,
   escapeHtml,
   formatBRL,
+  formatBRLInput,
   generateNextOrderId,
+  maskBRLInputElement,
   nowBrTime,
+  parseBRLInput,
   todayBrDate
 } from './utils.js';
 
@@ -82,7 +85,8 @@ export function openOrderModal({
 
   let simulatedDiscountPct = '';
 
-  function render() {
+  function render(options = {}) {
+    const prevScrollTop = modalRoot.querySelector('.modal-body')?.scrollTop ?? 0;
     const isEstimate = draft.status === 'ESTIMATE';
     const totals = computeOrderTotals(draft);
     const doorCount = draft.doors.length;
@@ -111,28 +115,39 @@ export function openOrderModal({
 
     const doorsHtml = draft.doors
       .map((door, dIdx) => {
-        const partsHtml = (door.parts || [])
+        const doorParts = door.parts || [];
+        const partsRowsHtml = doorParts
           .map(
             (part, pIdx) => `
-            <div class="grid-4" style="align-items:end;background:#fff;padding:8px;border:1px solid #E2E8F0;border-radius:8px;">
-              <label class="field" style="grid-column:span 2;">
-                <span>Descrição da Peça</span>
-                <input data-door-part="${dIdx}:${pIdx}:description" value="${escapeHtml(part.description)}" placeholder="Ex: Roldana Nylon 60mm" />
-              </label>
-              <label class="field">
-                <span>Qtd</span>
-                <input type="number" min="1" data-door-part="${dIdx}:${pIdx}:quantity" value="${Number(part.quantity) || 1}" />
-              </label>
-              <div style="display:flex;gap:6px;align-items:end;">
-                <label class="field" style="flex:1;">
-                  <span>Unit. (R$)</span>
-                  <input type="number" step="0.01" min="0" data-door-part="${dIdx}:${pIdx}:unitPrice" value="${Number(part.unitPrice) || 0}" />
-                </label>
-                <button type="button" class="btn btn-danger-light btn-sm" data-remove-part="${dIdx}:${pIdx}" title="Remover peça">✕</button>
-              </div>
+            <div class="parts-table-row">
+              <input type="text" data-door-part="${dIdx}:${pIdx}:description" value="${escapeHtml(part.description)}" placeholder="Ex: Roldana Nylon 60mm" aria-label="Descrição da Peça" />
+              <input type="number" min="1" data-door-part="${dIdx}:${pIdx}:quantity" value="${Number(part.quantity) || 1}" aria-label="Quantidade" />
+              <input type="text" inputmode="numeric" data-currency="brl" data-door-part="${dIdx}:${pIdx}:unitPrice" value="${formatBRLInput(part.unitPrice)}" placeholder="R$ 0,00" aria-label="Valor Unitário (R$)" />
+              <button type="button" class="btn btn-danger-light btn-icon-trash" data-remove-part="${dIdx}:${pIdx}" title="Remover peça" aria-label="Remover peça">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                  <path d="M10 11v6"></path>
+                  <path d="M14 11v6"></path>
+                  <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                </svg>
+              </button>
             </div>`
           )
           .join('');
+
+        const partsSectionHtml =
+          doorParts.length > 0
+            ? `<div class="parts-table">
+                 <div class="parts-table-header">
+                   <span>Descrição da Peça</span>
+                   <span>Qtd</span>
+                   <span>Valor (R$)</span>
+                   <span></span>
+                 </div>
+                 ${partsRowsHtml}
+               </div>`
+            : '';
 
         return `
           <div class="sub-card">
@@ -169,7 +184,7 @@ export function openOrderModal({
               </label>
               <label class="field">
                 <span>Mão de Obra deste Equipamento (R$)</span>
-                <input type="number" step="0.01" min="0" data-door-field="${dIdx}:laborPrice" value="${Number(door.laborPrice) || 0}" />
+                <input type="text" inputmode="numeric" data-currency="brl" data-door-field="${dIdx}:laborPrice" value="${formatBRLInput(door.laborPrice)}" placeholder="R$ 0,00" />
               </label>
             </div>
             <div class="grid-2">
@@ -183,10 +198,10 @@ export function openOrderModal({
               </label>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:12.5px;color:#0F2A4A;">Peças deste Equipamento (${(door.parts || []).length})</strong>
+              <strong style="font-size:12.5px;color:#0F2A4A;">Peças deste Equipamento (${doorParts.length})</strong>
               <button type="button" class="btn btn-amber btn-sm" data-add-part="${dIdx}">+ Adicionar Peça</button>
             </div>
-            ${partsHtml}
+            ${partsSectionHtml}
           </div>`;
       })
       .join('');
@@ -348,7 +363,7 @@ export function openOrderModal({
 
             <label id="fin-general-labor-field" class="field ${totals.hasDoorLabor ? 'hidden' : ''}">
               <span>Valor Mão de Obra Técnica (R$)</span>
-              <input type="number" step="0.01" min="0" name="laborPrice" value="${Number(draft.laborPrice) || 0}" placeholder="0,00" />
+              <input type="text" inputmode="numeric" data-currency="brl" name="laborPrice" value="${formatBRLInput(draft.laborPrice)}" placeholder="R$ 0,00" />
             </label>
 
             <div class="financial-summary-box">
@@ -390,7 +405,7 @@ export function openOrderModal({
 
                 <label class="field fin-field fin-field-primary">
                   <span>TOTAL GERAL COM DESCONTO (R$)</span>
-                  <input type="number" step="0.01" min="0" name="discountedTotal" value="${draft.discountedTotal || ''}" placeholder="R$ 0,00 (opcional)" />
+                  <input type="text" inputmode="numeric" data-currency="brl" data-currency-optional="true" name="discountedTotal" value="${formatBRLInput(draft.discountedTotal, { allowEmpty: true })}" placeholder="R$ 0,00 (opcional)" />
                   <div id="fin-discount-helper" class="fin-helper">Deixe em branco para manter o total calculado</div>
                 </label>
               </div>
@@ -407,6 +422,18 @@ export function openOrderModal({
     modalRoot.classList.remove('hidden');
 
     const form = modalRoot.querySelector('#order-form');
+    if (form && prevScrollTop > 0) {
+      form.scrollTop = prevScrollTop;
+    }
+
+    if (options.focusSelector) {
+      const targetFocus = modalRoot.querySelector(options.focusSelector);
+      if (targetFocus) {
+        targetFocus.focus({ preventScroll: true });
+        targetFocus.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
     const syncTopFields = () => {
       const fd = new FormData(form);
       draft.id = String(fd.get('id') || '').trim().toUpperCase() || draft.id;
@@ -422,8 +449,8 @@ export function openOrderModal({
       draft.reportedDefect = String(fd.get('reportedDefect') || '');
       draft.startTime = String(fd.get('startTime') || '');
       draft.endTime = String(fd.get('endTime') || '');
-      draft.laborPrice = Number(fd.get('laborPrice')) || 0;
-      const disc = Number(fd.get('discountedTotal'));
+      draft.laborPrice = parseBRLInput(fd.get('laborPrice'));
+      const disc = parseBRLInput(fd.get('discountedTotal'));
       draft.discountedTotal = disc > 0 ? disc : null;
       draft.customerSignerName = String(fd.get('customerSignerName') || '');
       draft.customerSignerDocument = String(fd.get('customerSignerDocument') || '');
@@ -539,17 +566,37 @@ export function openOrderModal({
         updateFinancialSummary();
         return;
       }
+      if (target.dataset.currency === 'brl') {
+        const allowEmpty = target.dataset.currencyOptional === 'true';
+        const parsedVal = maskBRLInputElement(target, { allowEmpty });
+        if (target.dataset.doorField) {
+          const [idxStr, key] = target.dataset.doorField.split(':');
+          draft.doors[Number(idxStr)][key] = parsedVal;
+        } else if (target.dataset.doorPart) {
+          const [dIdx, pIdx, key] = target.dataset.doorPart.split(':');
+          draft.doors[Number(dIdx)].parts[Number(pIdx)][key] = parsedVal;
+        } else {
+          syncTopFields();
+        }
+        updateFinancialSummary();
+        return;
+      }
       if (target.name === 'id') {
         target.value = target.value.toUpperCase();
       }
       if (target.dataset.doorField) {
         const [idxStr, key] = target.dataset.doorField.split(':');
         const idx = Number(idxStr);
-        draft.doors[idx][key] = key === 'laborPrice' ? Number(target.value) || 0 : target.value;
+        draft.doors[idx][key] = key === 'laborPrice' ? parseBRLInput(target.value) : target.value;
       } else if (target.dataset.doorPart) {
         const [dIdx, pIdx, key] = target.dataset.doorPart.split(':');
         const p = draft.doors[Number(dIdx)].parts[Number(pIdx)];
-        p[key] = key === 'description' ? target.value : Number(target.value) || 0;
+        p[key] =
+          key === 'description'
+            ? target.value
+            : key === 'unitPrice'
+              ? parseBRLInput(target.value)
+              : Number(target.value) || 0;
       } else {
         syncTopFields();
       }
@@ -578,7 +625,8 @@ export function openOrderModal({
     modalRoot.querySelector('#btn-add-door')?.addEventListener('click', () => {
       syncTopFields();
       draft.doors.push(createEmptyDoor());
-      render();
+      const newDoorIdx = draft.doors.length - 1;
+      render({ focusSelector: `[data-door-field="${newDoorIdx}:locationName"]` });
     });
 
     modalRoot.querySelectorAll('[data-remove-door]').forEach((btn) => {
@@ -600,7 +648,8 @@ export function openOrderModal({
           quantity: 1,
           unitPrice: 0
         });
-        render();
+        const newPartIdx = draft.doors[dIdx].parts.length - 1;
+        render({ focusSelector: `[data-door-part="${dIdx}:${newPartIdx}:description"]` });
       });
     });
 

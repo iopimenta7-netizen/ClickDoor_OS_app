@@ -33,6 +33,7 @@ import { openCustomerModal, openOrderModal } from './order-modal.js';
 import { printWorkOrderDocument } from './pdf-print.js';
 import {
   DEFAULT_PDF_SECTION4,
+  applyAutoCapitalize,
   escapeHtml,
   exportOrdersToCsv,
   generateInviteCodeString
@@ -127,6 +128,16 @@ function updateOnlineBadge() {
 
 window.addEventListener('online', updateOnlineBadge);
 window.addEventListener('offline', updateOnlineBadge);
+
+// Global auto-capitalization across all Desktop text inputs (runs in capture phase before handlers)
+document.addEventListener(
+  'input',
+  (e) => {
+    if (e.isComposing) return;
+    applyAutoCapitalize(e.target);
+  },
+  true
+);
 updateOnlineBadge();
 
 function showToast(message) {
