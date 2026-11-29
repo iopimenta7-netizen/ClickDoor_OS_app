@@ -80,7 +80,7 @@ export function renderOrdersView(container, state, actions) {
             <div class="actions-row">
               <button type="button" class="btn btn-amber btn-sm" data-print-pdf="${escapeHtml(order.id)}" title="Imprimir ou Salvar PDF">PDF</button>
               <a class="btn btn-whatsapp btn-sm" href="${waUrl}" target="_blank" rel="noopener">WhatsApp</a>
-              <button type="button" class="btn btn-amber btn-sm" data-edit-order="${escapeHtml(order.id)}">Editar</button>
+              <button type="button" class="btn btn-blue btn-sm" data-edit-order="${escapeHtml(order.id)}">Editar</button>
               <button type="button" class="btn btn-danger-light btn-sm" data-delete-order="${escapeHtml(order.id)}">Excluir</button>
             </div>
           </td>
@@ -187,7 +187,7 @@ export function renderCustomersView(container, state, actions) {
           <td>${escapeHtml(c.lastServiceDate || '—')}</td>
           <td>
             <div class="actions-row">
-              <button type="button" class="btn btn-amber btn-sm" data-edit-customer="${escapeHtml(c.id)}">Editar</button>
+              <button type="button" class="btn btn-blue btn-sm" data-edit-customer="${escapeHtml(c.id)}">Editar</button>
               <button type="button" class="btn btn-danger-light btn-sm" data-delete-customer="${escapeHtml(c.id)}">Excluir</button>
             </div>
           </td>

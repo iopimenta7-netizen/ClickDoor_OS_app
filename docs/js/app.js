@@ -421,7 +421,7 @@ function renderTopbarActions() {
   if (!topbarActionsEl) return;
   if (state.activeTab === 'orders') {
     topbarActionsEl.innerHTML = `
-      <button type="button" id="btn-export-csv" class="btn btn-amber">⬇ Exportar CSV</button>
+      <button type="button" id="btn-export-csv" class="btn btn-blue">⬇ Exportar CSV</button>
       <button type="button" id="btn-new-order" class="btn btn-amber">+ Nova O.S. / Orçamento</button>
     `;
     topbarActionsEl.querySelector('#btn-export-csv')?.addEventListener('click', () => {

@@ -206,7 +206,7 @@ export function printWorkOrderDocument(order, section4Config, { includePrices = 
 
     <div class="pdf-section">
       <div class="pdf-section-title">5. DADOS DE QUEM ACOMPANHOU / RECEBEU O SERVIÇO</div>
-      <div class="pdf-grid">
+      <div style="font-size:10.5px;display:flex;flex-direction:column;gap:4px;">
         <div><strong>Nome do Responsável no Local:</strong> ${escapeHtml(order.customerSignerName || 'Não informado')}</div>
         <div><strong>Documento (RG / CPF / Cargo):</strong> ${escapeHtml(order.customerSignerDocument || 'Não informado')}</div>
       </div>
