@@ -80,9 +80,13 @@ export function openOrderModal({
     draft.doors = [createEmptyDoor()];
   }
 
+  let simulatedDiscountPct = '';
+
   function render() {
     const isEstimate = draft.status === 'ESTIMATE';
     const totals = computeOrderTotals(draft);
+    const doorCount = draft.doors.length;
+    const equipLabel = doorCount === 1 ? '1 equipamento' : `${doorCount} equipamentos`;
     const customerOptions = (customers || [])
       .map(
         (c) =>
@@ -282,15 +286,16 @@ export function openOrderModal({
           </div>
 
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:14px;color:#0F2A4A;">Equipamentos (${draft.doors.length})</strong>
+            <strong style="font-size:14px;color:#0F2A4A;">Equipamentos (${doorCount})</strong>
             <button type="button" class="btn btn-amber btn-sm" id="btn-add-door">+ Adicionar Equipamento</button>
           </div>
 
           ${doorsHtml}
 
+          <!-- CARD: FECHAMENTO, HORÁRIO E RESPONSÁVEL -->
           <div class="sub-card">
-            <div class="sub-card-title">Fechamento, Horário e Valores</div>
-            <div class="grid-4">
+            <div class="sub-card-title">Fechamento, Horário e Responsável</div>
+            <div class="grid-3">
               <label class="field">
                 <span>Hora Início</span>
                 <input name="startTime" value="${escapeHtml(draft.startTime)}" placeholder="09:00" />
@@ -300,26 +305,18 @@ export function openOrderModal({
                 <input name="endTime" value="${escapeHtml(draft.endTime)}" placeholder="11:30" />
               </label>
               <label class="field">
-                <span>Mão de Obra Geral (R$)</span>
-                <input type="number" step="0.01" min="0" name="laborPrice" value="${Number(draft.laborPrice) || 0}" />
-              </label>
-              <label class="field">
-                <span>Total c/ Desconto (opcional)</span>
-                <input type="number" step="0.01" min="0" name="discountedTotal" value="${draft.discountedTotal || ''}" placeholder="Vazio = sem desconto" />
-              </label>
-            </div>
-            <div class="grid-3">
-              <label class="field">
-                <span>Nome do Responsável (Assinatura)</span>
-                <input name="customerSignerName" value="${escapeHtml(draft.customerSignerName)}" />
-              </label>
-              <label class="field">
-                <span>RG / CPF do Assinante</span>
-                <input name="customerSignerDocument" value="${escapeHtml(draft.customerSignerDocument)}" />
-              </label>
-              <label class="field">
                 <span>Validade do Orçamento (dias)</span>
                 <input type="number" min="1" name="quoteValidityDays" value="${Number(draft.quoteValidityDays) || 15}" />
+              </label>
+            </div>
+            <div class="grid-2">
+              <label class="field">
+                <span>Nome do Responsável no Local</span>
+                <input name="customerSignerName" value="${escapeHtml(draft.customerSignerName)}" placeholder="Quem acompanhou / recebeu o serviço" />
+              </label>
+              <label class="field">
+                <span>Documento (RG / CPF / Cargo)</span>
+                <input name="customerSignerDocument" value="${escapeHtml(draft.customerSignerDocument)}" placeholder="Ex: RG, CPF ou Gerente / Síndico" />
               </label>
             </div>
             <label class="field">
@@ -334,12 +331,68 @@ export function openOrderModal({
                    </div>`
                 : ''
             }
-            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid #CBD5E1;">
-              <div style="font-size:12.5px;color:#475569;">
-                Peças: <strong>${formatBRL(totals.partsTotal)}</strong> • Mão de obra: <strong>${formatBRL(totals.laborTotal)}</strong>
+          </div>
+
+          <!-- CARD: MÃO DE OBRA TÉCNICA & RESUMO FINANCEIRO (IGUAL AO APP ANDROID) -->
+          <div class="sub-card" style="background:#FFFFFF;">
+            <div class="sub-card-title">Mão de Obra Técnica &amp; Resumo Financeiro</div>
+
+            <div id="fin-door-labor-notice" class="fin-labor-notice ${totals.hasDoorLabor ? '' : 'hidden'}">
+              <div class="fin-labor-notice-title">
+                Mão de Obra por Equipamento: <span id="fin-door-labor-notice-val">${formatBRL(totals.doorsLabor)}</span> (${equipLabel})
               </div>
-              <div style="font-size:18px;font-weight:800;color:#0F2A4A;">
-                Total: <span id="live-order-total">${formatBRL(totals.effectiveTotal)}</span>
+              <div class="fin-labor-notice-sub">
+                A mão de obra foi individualizada em cada equipamento acima.
+              </div>
+            </div>
+
+            <label id="fin-general-labor-field" class="field ${totals.hasDoorLabor ? 'hidden' : ''}">
+              <span>Valor Mão de Obra Técnica (R$)</span>
+              <input type="number" step="0.01" min="0" name="laborPrice" value="${Number(draft.laborPrice) || 0}" placeholder="0,00" />
+            </label>
+
+            <div class="financial-summary-box">
+              <div class="fin-row">
+                <span>Peças dos Equipamentos (${equipLabel}):</span>
+                <span id="fin-doors-parts">${formatBRL(totals.doorsParts)}</span>
+              </div>
+              <div id="fin-general-parts-row" class="fin-row ${totals.generalParts > 0 ? '' : 'hidden'}">
+                <span>Materiais Gerais / Insumos:</span>
+                <span id="fin-general-parts">${formatBRL(totals.generalParts)}</span>
+              </div>
+              <div class="fin-row fin-row-bold">
+                <span>Subtotal Peças &amp; Materiais:</span>
+                <span id="fin-parts-subtotal">${formatBRL(totals.partsTotal)}</span>
+              </div>
+              <div class="fin-row">
+                <span id="fin-labor-label">${totals.hasDoorLabor ? 'Mão de Obra Técnica (Equipamentos):' : 'Mão de Obra Técnica:'}</span>
+                <span id="fin-labor-value">${formatBRL(totals.laborTotal)}</span>
+              </div>
+
+              <div class="fin-divider"></div>
+
+              <div class="fin-total-row">
+                <span>TOTAL GERAL:</span>
+                <span id="fin-raw-total" class="fin-amount">${formatBRL(totals.rawTotal)}</span>
+              </div>
+
+              <div id="fin-discounted-row" class="fin-discounted-row ${totals.hasDiscount ? '' : 'hidden'}">
+                <span>TOTAL GERAL COM DESCONTO:</span>
+                <span id="fin-discounted-value" class="fin-amount">${formatBRL(totals.discounted)}</span>
+              </div>
+
+              <div class="fin-inputs-grid">
+                <div class="field fin-field">
+                  <label for="sim-discount-percent">Simular Desconto (%)</label>
+                  <input type="number" step="0.1" min="0" max="100" id="sim-discount-percent" value="${escapeHtml(simulatedDiscountPct)}" placeholder="Ex: 10" />
+                  <div id="fin-sim-helper" class="fin-helper">Apenas simulação — não altera o valor final</div>
+                </div>
+
+                <label class="field fin-field fin-field-primary">
+                  <span>TOTAL GERAL COM DESCONTO (R$)</span>
+                  <input type="number" step="0.01" min="0" name="discountedTotal" value="${draft.discountedTotal || ''}" placeholder="R$ 0,00 (opcional)" />
+                  <div id="fin-discount-helper" class="fin-helper">Deixe em branco para manter o total calculado</div>
+                </label>
               </div>
             </div>
           </div>
@@ -378,10 +431,86 @@ export function openOrderModal({
       draft.technicalDescription = String(fd.get('technicalDescription') || '');
     };
 
-    const updateLiveTotal = () => {
-      const el = modalRoot.querySelector('#live-order-total');
-      if (el) el.textContent = formatBRL(computeOrderTotals(draft).effectiveTotal);
+    const updateFinancialSummary = () => {
+      const t = computeOrderTotals(draft);
+
+      const doorNotice = modalRoot.querySelector('#fin-door-labor-notice');
+      const doorNoticeVal = modalRoot.querySelector('#fin-door-labor-notice-val');
+      const generalLaborField = modalRoot.querySelector('#fin-general-labor-field');
+      if (doorNotice) doorNotice.classList.toggle('hidden', !t.hasDoorLabor);
+      if (doorNoticeVal) doorNoticeVal.textContent = formatBRL(t.doorsLabor);
+      if (generalLaborField) generalLaborField.classList.toggle('hidden', t.hasDoorLabor);
+
+      const doorsPartsEl = modalRoot.querySelector('#fin-doors-parts');
+      if (doorsPartsEl) doorsPartsEl.textContent = formatBRL(t.doorsParts);
+
+      const genPartsRow = modalRoot.querySelector('#fin-general-parts-row');
+      const genPartsEl = modalRoot.querySelector('#fin-general-parts');
+      if (genPartsRow) genPartsRow.classList.toggle('hidden', !(t.generalParts > 0));
+      if (genPartsEl) genPartsEl.textContent = formatBRL(t.generalParts);
+
+      const partsSubEl = modalRoot.querySelector('#fin-parts-subtotal');
+      if (partsSubEl) partsSubEl.textContent = formatBRL(t.partsTotal);
+
+      const laborLabelEl = modalRoot.querySelector('#fin-labor-label');
+      if (laborLabelEl) {
+        laborLabelEl.textContent = t.hasDoorLabor
+          ? 'Mão de Obra Técnica (Equipamentos):'
+          : 'Mão de Obra Técnica:';
+      }
+
+      const laborValEl = modalRoot.querySelector('#fin-labor-value');
+      if (laborValEl) laborValEl.textContent = formatBRL(t.laborTotal);
+
+      const rawTotalEl = modalRoot.querySelector('#fin-raw-total');
+      if (rawTotalEl) rawTotalEl.textContent = formatBRL(t.rawTotal);
+
+      const discRow = modalRoot.querySelector('#fin-discounted-row');
+      const discValEl = modalRoot.querySelector('#fin-discounted-value');
+      if (discRow) discRow.classList.toggle('hidden', !t.hasDiscount);
+      if (discValEl) discValEl.textContent = formatBRL(t.discounted);
+
+      // Update percentage simulation helper (purely visual, never alters saved total)
+      const simHelper = modalRoot.querySelector('#fin-sim-helper');
+      if (simHelper) {
+        const rawPct = String(simulatedDiscountPct || '').trim().replace(',', '.');
+        const pct = rawPct === '' ? NaN : Number(rawPct);
+        simHelper.className = 'fin-helper';
+        if (rawPct === '' || Number.isNaN(pct) || pct <= 0) {
+          simHelper.textContent = 'Apenas simulação — não altera o valor final';
+        } else if (pct > 100) {
+          simHelper.classList.add('fin-helper-discount');
+          simHelper.textContent = 'Informe um percentual entre 0% e 100%';
+        } else {
+          const discountAmt = (t.rawTotal * pct) / 100;
+          const simulatedFinal = Math.max(0, t.rawTotal - discountAmt);
+          const pctLabel = Number.isInteger(pct) ? String(pct) : pct.toFixed(1).replace('.', ',');
+          simHelper.classList.add('fin-helper-sim');
+          simHelper.textContent = `Simulação (${pctLabel}%): -${formatBRL(discountAmt)} → Ficaria ${formatBRL(simulatedFinal)}`;
+        }
+      }
+
+      // Update authoritative discounted total helper
+      const discHelper = modalRoot.querySelector('#fin-discount-helper');
+      if (discHelper) {
+        discHelper.className = 'fin-helper';
+        if (t.hasDiscount) {
+          const diff = t.rawTotal - t.discounted;
+          if (diff >= 0) {
+            const effectivePct = t.rawTotal > 0 ? ((diff / t.rawTotal) * 100).toFixed(1).replace('.', ',') : '0,0';
+            discHelper.classList.add('fin-helper-discount');
+            discHelper.textContent = `Desconto aplicado: ${formatBRL(diff)} (${effectivePct}%) — valor que prevalece`;
+          } else {
+            discHelper.classList.add('fin-helper-surcharge');
+            discHelper.textContent = `Acréscimo: ${formatBRL(-diff)} — valor que prevalece`;
+          }
+        } else {
+          discHelper.textContent = 'Deixe em branco para manter o total calculado (este campo prevalece)';
+        }
+      }
     };
+
+    updateFinancialSummary();
 
     modalRoot.querySelector('#btn-doc-type-estimate')?.addEventListener('click', () => {
       syncTopFields();
@@ -405,6 +534,11 @@ export function openOrderModal({
 
     form.addEventListener('input', (e) => {
       const target = e.target;
+      if (target.id === 'sim-discount-percent') {
+        simulatedDiscountPct = target.value;
+        updateFinancialSummary();
+        return;
+      }
       if (target.name === 'id') {
         target.value = target.value.toUpperCase();
       }
@@ -419,7 +553,7 @@ export function openOrderModal({
       } else {
         syncTopFields();
       }
-      updateLiveTotal();
+      updateFinancialSummary();
     });
 
     const autofill = modalRoot.querySelector('#customer-autofill');
@@ -491,6 +625,7 @@ export function openOrderModal({
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       syncTopFields();
+      draft.laborPrice = computeOrderTotals(draft).laborTotal;
       if (!draft.clientName.trim()) return;
       const btn = modalRoot.querySelector('#btn-save-order');
       if (btn) {

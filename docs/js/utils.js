@@ -89,7 +89,18 @@ export function computeOrderTotals(order) {
   const discounted = Number(order.discountedTotal) || 0;
   const hasDiscount = discounted > 0;
   const effectiveTotal = hasDiscount ? discounted : rawTotal;
-  return { partsTotal, laborTotal, rawTotal, hasDiscount, discounted, effectiveTotal };
+  return {
+    doorsParts,
+    generalParts,
+    partsTotal,
+    doorsLabor,
+    hasDoorLabor,
+    laborTotal,
+    rawTotal,
+    hasDiscount,
+    discounted,
+    effectiveTotal
+  };
 }
 
 export function generateNextOrderId(orders) {
