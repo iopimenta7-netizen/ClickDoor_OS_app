@@ -81,9 +81,13 @@ export function openOrderModal({
   }
 
   function render() {
+    const isEstimate = draft.status === 'ESTIMATE';
     const totals = computeOrderTotals(draft);
     const customerOptions = (customers || [])
-      .map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} ${c.document ? `(${escapeHtml(c.document)})` : ''}</option>`)
+      .map(
+        (c) =>
+          `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)} ${c.document ? `(${escapeHtml(c.document)})` : ''}</option>`
+      )
       .join('');
 
     const statusOptions = Object.entries(STATUS_META)
@@ -92,6 +96,14 @@ export function openOrderModal({
           `<option value="${key}" ${draft.status === key ? 'selected' : ''}>${escapeHtml(meta.label)}</option>`
       )
       .join('');
+
+    const modalTitle = isEstimate
+      ? existingOrder
+        ? `Editar Orçamento ${escapeHtml(draft.id)}`
+        : `Novo Orçamento (${escapeHtml(draft.id)})`
+      : existingOrder
+        ? `Editar O.S. ${escapeHtml(draft.id)}`
+        : `Nova O.S. (${escapeHtml(draft.id)})`;
 
     const doorsHtml = draft.doors
       .map((door, dIdx) => {
@@ -121,10 +133,10 @@ export function openOrderModal({
         return `
           <div class="sub-card">
             <div class="sub-card-head">
-              <div class="sub-card-title">Porta #${dIdx + 1}</div>
+              <div class="sub-card-title">Equipamento #${dIdx + 1}</div>
               ${
                 draft.doors.length > 1
-                  ? `<button type="button" class="btn btn-danger-light btn-sm" data-remove-door="${dIdx}">Remover Porta</button>`
+                  ? `<button type="button" class="btn btn-danger-light btn-sm" data-remove-door="${dIdx}">Remover Equipamento</button>`
                   : ''
               }
             </div>
@@ -138,7 +150,7 @@ export function openOrderModal({
                 <input data-door-field="${dIdx}:equipmentBrand" value="${escapeHtml(door.equipmentBrand)}" placeholder="Ex: PPA, Ditec, Dorma" />
               </label>
               <label class="field">
-                <span>Tipo de Porta</span>
+                <span>Tipo de Equipamento / Porta</span>
                 <input data-door-field="${dIdx}:doorType" value="${escapeHtml(door.doorType)}" />
               </label>
             </div>
@@ -152,7 +164,7 @@ export function openOrderModal({
                 <input data-door-field="${dIdx}:dimensions" value="${escapeHtml(door.dimensions)}" />
               </label>
               <label class="field">
-                <span>Mão de Obra desta Porta (R$)</span>
+                <span>Mão de Obra deste Equipamento (R$)</span>
                 <input type="number" step="0.01" min="0" data-door-field="${dIdx}:laborPrice" value="${Number(door.laborPrice) || 0}" />
               </label>
             </div>
@@ -167,8 +179,8 @@ export function openOrderModal({
               </label>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:12.5px;color:#0F2A4A;">Peças desta Porta (${(door.parts || []).length})</strong>
-              <button type="button" class="btn btn-outline btn-sm" data-add-part="${dIdx}">+ Adicionar Peça</button>
+              <strong style="font-size:12.5px;color:#0F2A4A;">Peças deste Equipamento (${(door.parts || []).length})</strong>
+              <button type="button" class="btn btn-amber btn-sm" data-add-part="${dIdx}">+ Adicionar Peça</button>
             </div>
             ${partsHtml}
           </div>`;
@@ -178,27 +190,50 @@ export function openOrderModal({
     modalRoot.innerHTML = `
       <div class="modal-box">
         <div class="modal-header">
-          <h3>${existingOrder ? `Editar ${escapeHtml(draft.id)}` : `Nova O.S. / Orçamento (${escapeHtml(draft.id)})`}</h3>
+          <h3>${modalTitle}</h3>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-close-modal">✕ Fechar</button>
         </div>
         <form id="order-form" class="modal-body">
-          <div class="grid-4">
-            <label class="field">
-              <span>Número da O.S.</span>
-              <input name="id" class="mono" value="${escapeHtml(draft.id)}" required />
-            </label>
-            <label class="field">
-              <span>Status</span>
-              <select name="status">${statusOptions}</select>
-            </label>
-            <label class="field">
-              <span>Data</span>
-              <input name="serviceDate" value="${escapeHtml(draft.serviceDate)}" placeholder="dd/mm/aaaa" />
-            </label>
-            <label class="field">
-              <span>Técnico Responsável</span>
-              <input name="technicianName" value="${escapeHtml(draft.technicianName)}" />
-            </label>
+          <!-- CARD: FINALIDADE DESTE REGISTRO (IDÊNTICO AO ANDROID) -->
+          <div class="sub-card" style="background:#FFFFFF;">
+            <div>
+              <div class="sub-card-title">Finalidade deste Registro</div>
+              <div style="font-size:12px;color:#64748B;margin-top:3px;">
+                Selecione se deseja registrar um Orçamento inicial ou abrir uma O.S. de execução:
+              </div>
+            </div>
+
+            <div class="doc-type-grid">
+              <button type="button" id="btn-doc-type-estimate" class="doc-type-btn ${isEstimate ? 'active-estimate' : ''}">
+                <span>📄</span>
+                <span>Orçamento Inicial</span>
+              </button>
+              <button type="button" id="btn-doc-type-os" class="doc-type-btn ${!isEstimate ? 'active-os' : ''}">
+                <span>🔧</span>
+                <span>Ordem de Serviço</span>
+              </button>
+            </div>
+
+            <div class="doc-type-divider"></div>
+
+            <div class="grid-4">
+              <label class="field">
+                <span>${isEstimate ? 'Número do Orçamento *' : 'Número da O.S. *'}</span>
+                <input name="id" class="mono" value="${escapeHtml(draft.id)}" placeholder="${isEstimate ? 'Ex: CD-26-0044 ou ORC-101' : 'Ex: CD-26-0044 ou OS-150'}" required />
+              </label>
+              <label class="field">
+                <span>Status</span>
+                <select name="status">${statusOptions}</select>
+              </label>
+              <label class="field">
+                <span>Data</span>
+                <input name="serviceDate" value="${escapeHtml(draft.serviceDate)}" placeholder="dd/mm/aaaa" />
+              </label>
+              <label class="field">
+                <span>Técnico Responsável</span>
+                <input name="technicianName" value="${escapeHtml(draft.technicianName)}" />
+              </label>
+            </div>
           </div>
 
           <div class="sub-card">
@@ -247,8 +282,8 @@ export function openOrderModal({
           </div>
 
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:14px;color:#0F2A4A;">Equipamentos / Portas (${draft.doors.length})</strong>
-            <button type="button" class="btn btn-outline btn-sm" id="btn-add-door">+ Adicionar Porta</button>
+            <strong style="font-size:14px;color:#0F2A4A;">Equipamentos (${draft.doors.length})</strong>
+            <button type="button" class="btn btn-amber btn-sm" id="btn-add-door">+ Adicionar Equipamento</button>
           </div>
 
           ${doorsHtml}
@@ -294,7 +329,7 @@ export function openOrderModal({
             ${
               draft.customerSignatureBase64
                 ? `<div>
-                     <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:4px;">✓ Assinatura do Cliente capturada em campo</div>
+                     <div style="font-size:12px;font-weight:700;color:#166534;margin-bottom:4px;">🔒 Assinatura do Cliente capturada em campo (protegida)</div>
                      <div class="sig-preview-box"><img src="data:image/png;base64,${draft.customerSignatureBase64}" alt="Assinatura" /></div>
                    </div>`
                 : ''
@@ -311,7 +346,7 @@ export function openOrderModal({
         </form>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline" id="btn-cancel-modal">Cancelar</button>
-          <button type="submit" form="order-form" class="btn btn-primary" id="btn-save-order">Salvar e Sincronizar</button>
+          <button type="submit" form="order-form" class="btn btn-amber" id="btn-save-order">Salvar e Sincronizar</button>
         </div>
       </div>
     `;
@@ -321,7 +356,7 @@ export function openOrderModal({
     const form = modalRoot.querySelector('#order-form');
     const syncTopFields = () => {
       const fd = new FormData(form);
-      draft.id = String(fd.get('id') || '').trim() || draft.id;
+      draft.id = String(fd.get('id') || '').trim().toUpperCase() || draft.id;
       draft.status = String(fd.get('status') || 'IN_PROGRESS');
       draft.serviceDate = String(fd.get('serviceDate') || '');
       draft.technicianName = String(fd.get('technicianName') || '');
@@ -348,8 +383,31 @@ export function openOrderModal({
       if (el) el.textContent = formatBRL(computeOrderTotals(draft).effectiveTotal);
     };
 
+    modalRoot.querySelector('#btn-doc-type-estimate')?.addEventListener('click', () => {
+      syncTopFields();
+      draft.status = 'ESTIMATE';
+      render();
+    });
+
+    modalRoot.querySelector('#btn-doc-type-os')?.addEventListener('click', () => {
+      syncTopFields();
+      if (draft.status === 'ESTIMATE') {
+        draft.status = 'IN_PROGRESS';
+      }
+      render();
+    });
+
+    form.querySelector('select[name="status"]')?.addEventListener('change', (e) => {
+      syncTopFields();
+      draft.status = e.target.value;
+      render();
+    });
+
     form.addEventListener('input', (e) => {
       const target = e.target;
+      if (target.name === 'id') {
+        target.value = target.value.toUpperCase();
+      }
       if (target.dataset.doorField) {
         const [idxStr, key] = target.dataset.doorField.split(':');
         const idx = Number(idxStr);
@@ -511,7 +569,7 @@ export function openCustomerModal({ existingCustomer, onSave }) {
       </form>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline" id="btn-cancel-cust">Cancelar</button>
-        <button type="submit" form="customer-form" class="btn btn-primary" id="btn-save-cust">Salvar Cliente</button>
+        <button type="submit" form="customer-form" class="btn btn-amber" id="btn-save-cust">Salvar Cliente</button>
       </div>
     </div>
   `;

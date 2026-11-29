@@ -385,12 +385,60 @@ html, body {
 
 .btn-amber {
   background: var(--amber);
-  color: var(--slate-900);
+  color: var(--navy);
+  border-color: var(--amber-dark);
 }
 
 .btn-amber:hover {
   background: var(--amber-dark);
   color: var(--white);
+}
+
+.doc-type-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.doc-type-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--slate-300);
+  background: var(--slate-50);
+  color: var(--slate-700);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.doc-type-btn:hover {
+  border-color: var(--navy);
+}
+
+.doc-type-btn.active-estimate {
+  background: #FEF3C7;
+  border: 2px solid #D97706;
+  color: #92400E;
+  font-weight: 800;
+}
+
+.doc-type-btn.active-os {
+  background: #DBEAFE;
+  border: 2px solid var(--navy);
+  color: var(--navy);
+  font-weight: 800;
+}
+
+.doc-type-divider {
+  height: 1px;
+  background: var(--slate-200);
+  margin: 4px 0;
 }
 
 .btn-whatsapp {
@@ -844,8 +892,16 @@ tbody tr:hover {
 }
 
 @media print {
-  body {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  html, body {
+    margin: 0 !important;
+    padding: 0 !important;
     background: #FFFFFF !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   #auth-screen, #app-shell, #modal-root, #toast {
     display: none !important;
@@ -853,13 +909,10 @@ tbody tr:hover {
   .print-sheet {
     display: block !important;
     width: 100%;
+    padding: 10mm 11mm;
     color: #0F172A;
     font-size: 11px;
     line-height: 1.4;
-  }
-  @page {
-    size: A4 portrait;
-    margin: 10mm;
   }
 }
 

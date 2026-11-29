@@ -78,10 +78,9 @@ export function renderOrdersView(container, state, actions) {
           </td>
           <td>
             <div class="actions-row">
-              <button type="button" class="btn btn-primary btn-sm" data-print-pdf="${escapeHtml(order.id)}" title="Imprimir ou Salvar PDF">PDF</button>
-              <button type="button" class="btn btn-outline btn-sm" data-print-laudo="${escapeHtml(order.id)}" title="Laudo Técnico sem valores">Laudo</button>
+              <button type="button" class="btn btn-amber btn-sm" data-print-pdf="${escapeHtml(order.id)}" title="Imprimir ou Salvar PDF">PDF</button>
               <a class="btn btn-whatsapp btn-sm" href="${waUrl}" target="_blank" rel="noopener">WhatsApp</a>
-              <button type="button" class="btn btn-outline btn-sm" data-edit-order="${escapeHtml(order.id)}">Editar</button>
+              <button type="button" class="btn btn-amber btn-sm" data-edit-order="${escapeHtml(order.id)}">Editar</button>
               <button type="button" class="btn btn-danger-light btn-sm" data-delete-order="${escapeHtml(order.id)}">Excluir</button>
             </div>
           </td>
@@ -152,9 +151,6 @@ export function renderOrdersView(container, state, actions) {
   container.querySelectorAll('[data-print-pdf]').forEach((btn) =>
     btn.addEventListener('click', () => actions.onPrintOrder(btn.dataset.printPdf, true))
   );
-  container.querySelectorAll('[data-print-laudo]').forEach((btn) =>
-    btn.addEventListener('click', () => actions.onPrintOrder(btn.dataset.printLaudo, false))
-  );
   container.querySelectorAll('[data-edit-order]').forEach((btn) =>
     btn.addEventListener('click', () => actions.onEditOrder(btn.dataset.editOrder))
   );
@@ -191,7 +187,7 @@ export function renderCustomersView(container, state, actions) {
           <td>${escapeHtml(c.lastServiceDate || '—')}</td>
           <td>
             <div class="actions-row">
-              <button type="button" class="btn btn-outline btn-sm" data-edit-customer="${escapeHtml(c.id)}">Editar</button>
+              <button type="button" class="btn btn-amber btn-sm" data-edit-customer="${escapeHtml(c.id)}">Editar</button>
               <button type="button" class="btn btn-danger-light btn-sm" data-delete-customer="${escapeHtml(c.id)}">Excluir</button>
             </div>
           </td>
@@ -270,7 +266,7 @@ export function renderPdfSection4View(container, state, actions) {
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
         <button type="button" id="btn-reset-pdf4" class="btn btn-outline">Restaurar Padrão</button>
-        <button type="submit" id="btn-save-pdf4" class="btn btn-primary">Salvar e Sincronizar Campo 4</button>
+        <button type="submit" id="btn-save-pdf4" class="btn btn-amber">Salvar e Sincronizar Campo 4</button>
       </div>
     </form>
   `;
@@ -366,7 +362,7 @@ export function renderTeamView(container, state, actions) {
                    <div style="font-size:12.5px;color:#64748B;">Gere um código rápido para novos membros entrarem no aplicativo Android.</div>
                  </div>
                  <div class="actions-row">
-                   <button type="button" id="btn-gen-tec" class="btn btn-primary">+ Gerar Código Técnico</button>
+                   <button type="button" id="btn-gen-tec" class="btn btn-amber">+ Gerar Código Técnico</button>
                    <button type="button" id="btn-gen-adm" class="btn btn-amber">+ Gerar Código Administração</button>
                  </div>
                </div>
@@ -398,7 +394,7 @@ export function renderTeamView(container, state, actions) {
                      <option value="TECHNICIAN">Técnico</option>
                      <option value="SECRETARY">Administração</option>
                    </select>
-                   <button type="submit" class="btn btn-primary btn-sm">+ Autorizar E-mail</button>
+                   <button type="submit" class="btn btn-amber btn-sm">+ Autorizar E-mail</button>
                  </form>`
               : ''
           }

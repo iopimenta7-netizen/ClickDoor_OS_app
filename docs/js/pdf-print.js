@@ -205,7 +205,15 @@ export function printWorkOrderDocument(order, section4Config, { includePrices = 
     </div>
 
     <div class="pdf-section">
-      <div class="pdf-section-title">${isEstimate ? '5. ACEITE DA PROPOSTA (CLIENTE)' : '5. ASSINATURA DIGITAL DO CLIENTE'}</div>
+      <div class="pdf-section-title">5. DADOS DE QUEM ACOMPANHOU / RECEBEU O SERVIÇO</div>
+      <div class="pdf-grid">
+        <div><strong>Nome do Responsável no Local:</strong> ${escapeHtml(order.customerSignerName || 'Não informado')}</div>
+        <div><strong>Documento (RG / CPF / Cargo):</strong> ${escapeHtml(order.customerSignerDocument || 'Não informado')}</div>
+      </div>
+    </div>
+
+    <div class="pdf-section">
+      <div class="pdf-section-title">${isEstimate ? '6. ACEITE DA PROPOSTA (CLIENTE)' : '6. ASSINATURA DIGITAL DO CLIENTE'}</div>
       <div class="pdf-sig-box">
         ${
           sigSrc
@@ -222,5 +230,11 @@ export function printWorkOrderDocument(order, section4Config, { includePrices = 
     </div>
   `;
 
+  const previousTitle = document.title;
+  const safeId = String(order.id || 'OS').replace(/[^a-zA-Z0-9_-]/g, '_');
+  document.title = `${isEstimate ? 'Orcamento' : 'Ordem_Servico'}_${safeId}`;
   window.print();
+  setTimeout(() => {
+    document.title = previousTitle;
+  }, 500);
 }
