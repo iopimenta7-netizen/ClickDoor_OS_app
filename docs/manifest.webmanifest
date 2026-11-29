@@ -1,0 +1,20 @@
+{
+  "name": "Click Door O.S. — Administração",
+  "short_name": "Click Door O.S.",
+  "description": "Painel Desktop da Administração Click Door sincronizado em tempo real com o app de campo.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0F2A4A",
+  "theme_color": "#0F2A4A",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

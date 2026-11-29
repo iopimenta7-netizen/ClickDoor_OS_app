@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F2A4A" />
+  <meta name="description" content="Click Door O.S. — Painel Desktop da Administração sincronizado em tempo real com o aplicativo de campo." />
+  <title>Click Door O.S. — Administração Desktop</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- LOGIN SCREEN -->
+  <div id="auth-screen" class="auth-shell">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="./icon.svg" alt="Click Door O.S." class="auth-logo" />
+        <div>
+          <h1>CLICK DOOR O.S.</h1>
+          <p>Administração Desktop</p>
+        </div>
+      </div>
+
+      <div class="auth-divider-title">Acesso restrito ao escritório (Administrador / Administração)</div>
+
+      <button id="btn-google-login" type="button" class="btn btn-primary btn-full btn-lg">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M21.35 11.1H12v2.92h5.35c-.23 1.48-1.74 4.35-5.35 4.35-3.22 0-5.85-2.66-5.85-5.95s2.63-5.95 5.85-5.95c1.83 0 3.06.78 3.76 1.45l2.56-2.48C16.68 3.92 14.55 3 12 3 6.98 3 2.9 7.08 2.9 12.1S6.98 21.2 12 21.2c6.93 0 9.6-4.86 9.6-7.38 0-.5-.05-.88-.25-2.72z"/>
+        </svg>
+        Entrar com Google
+      </button>
+
+      <div class="auth-or"><span>ou entre com e-mail e senha</span></div>
+
+      <form id="email-login-form" class="auth-form">
+        <label class="field">
+          <span>E-mail</span>
+          <input id="login-email" type="email" autocomplete="username" placeholder="clickdoor69@gmail.com" required />
+        </label>
+        <label class="field">
+          <span>Senha</span>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+        </label>
+        <button id="btn-email-login" type="submit" class="btn btn-outline btn-full">
+          Entrar com E-mail e Senha
+        </button>
+      </form>
+
+      <div id="auth-error" class="alert alert-danger hidden" role="alert"></div>
+
+      <div class="auth-footer">
+        <button id="btn-install-pwa-auth" type="button" class="btn btn-subtle hidden">
+          Instalar no Computador
+        </button>
+        <button id="btn-config-firebase" type="button" class="link-btn">
+          Configurar Firebase
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN DESKTOP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <img src="./icon.svg" alt="Click Door" class="sidebar-logo" />
+        <div>
+          <div class="brand-title">CLICK DOOR O.S.</div>
+          <div id="sidebar-role" class="brand-role">Administrador</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Menu principal">
+        <button class="nav-item active" data-tab="orders">
+          <span class="nav-icon">📋</span>
+          <span>O.S. e Orçamentos</span>
+          <span id="badge-orders" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-tab="customers">
+          <span class="nav-icon">🏢</span>
+          <span>Clientes e Portas</span>
+          <span id="badge-customers" class="nav-badge">0</span>
+        </button>
+        <button class="nav-item" data-tab="pdf4">
+          <span class="nav-icon">📄</span>
+          <span>Campo 4 do PDF</span>
+        </button>
+        <button class="nav-item" data-tab="team">
+          <span class="nav-icon">👥</span>
+          <span>Equipe e Convites</span>
+        </button>
+        <button class="nav-item" data-tab="centrals">
+          <span class="nav-icon">⚙️</span>
+          <span>Centrais (Backups)</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-bottom">
+        <div id="sync-pill" class="sync-pill online">
+          <span class="sync-dot"></span>
+          <span id="sync-label">Online • Sincronizado</span>
+        </div>
+
+        <button id="btn-install-pwa" type="button" class="btn btn-amber btn-full hidden">
+          ⬇ Instalar no PC
+        </button>
+
+        <a id="link-download-apk" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-full">
+          📱 Baixar APK Android
+        </a>
+
+        <div class="user-chip">
+          <div id="user-email" class="user-email">—</div>
+          <button id="btn-logout" type="button" class="btn btn-danger-outline btn-sm">Sair</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Ordens de Serviço e Orçamentos</h2>
+          <p id="page-subtitle">Sincronização em tempo real com a equipe em campo</p>
+        </div>
+        <div id="topbar-actions" class="topbar-actions"></div>
+      </header>
+
+      <section id="view-container" class="view-container"></section>
+    </main>
+  </div>
+
+  <!-- MODAL ROOT -->
+  <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- PRINTABLE PDF SHEET (VISIBLE ONLY DURING PRINT) -->
+  <div id="print-sheet" class="print-sheet"></div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
