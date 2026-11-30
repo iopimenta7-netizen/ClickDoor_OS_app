@@ -799,6 +799,67 @@ tbody tr:hover {
   font-weight: 800;
 }
 
+.modal-actions-bar {
+  padding: 10px 22px;
+  background: var(--slate-100);
+  border-bottom: 1px solid var(--slate-200);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.modal-actions-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--slate-600);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.modal-actions-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+tr.clickable-row {
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+tr.clickable-row:hover {
+  background: #EFF6FF;
+}
+
+tr.clickable-row:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: -2px;
+  background: #EFF6FF;
+}
+
+.row-end-cell {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.row-chevron {
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 700;
+  color: var(--slate-400);
+  transition: transform 0.14s ease, color 0.14s ease;
+}
+
+tr.clickable-row:hover .row-chevron {
+  color: var(--navy);
+  transform: translateX(3px);
+}
+
 .modal-body {
   padding: 20px 22px;
   overflow-y: auto;

@@ -1,5 +1,6 @@
 import {
   STATUS_META,
+  buildWhatsAppUrl,
   computeOrderTotals,
   escapeHtml,
   formatBRL,
@@ -42,6 +43,8 @@ export function openOrderModal({
   customers,
   technicianDefault,
   onSave,
+  onPrint,
+  onDelete,
   onClose
 }) {
   const modalRoot = document.getElementById('modal-root');
@@ -105,12 +108,13 @@ export function openOrderModal({
       )
       .join('');
 
+    const clientSuffix = draft.clientName ? ` — ${escapeHtml(draft.clientName)}` : '';
     const modalTitle = isEstimate
       ? existingOrder
-        ? `Editar Orçamento ${escapeHtml(draft.id)}`
+        ? `Orçamento ${escapeHtml(draft.id)}${clientSuffix}`
         : `Novo Orçamento (${escapeHtml(draft.id)})`
       : existingOrder
-        ? `Editar O.S. ${escapeHtml(draft.id)}`
+        ? `O.S. ${escapeHtml(draft.id)}${clientSuffix}`
         : `Nova O.S. (${escapeHtml(draft.id)})`;
 
     const doorsHtml = draft.doors
@@ -206,12 +210,33 @@ export function openOrderModal({
       })
       .join('');
 
+    const quickActionsBarHtml = existingOrder
+      ? `
+        <div class="modal-actions-bar">
+          <span class="modal-actions-label">Ações rápidas:</span>
+          <div class="modal-actions-group">
+            ${
+              onPrint
+                ? `<button type="button" class="btn btn-amber btn-sm" id="btn-modal-print-pdf" title="Imprimir ou Salvar PDF">📄 PDF</button>`
+                : ''
+            }
+            <button type="button" class="btn btn-whatsapp btn-sm" id="btn-modal-whatsapp" title="Enviar resumo via WhatsApp Web">WhatsApp</button>
+            ${
+              onDelete
+                ? `<button type="button" class="btn btn-danger-light btn-sm" id="btn-modal-delete-order" title="Excluir registro">🗑 Excluir ${isEstimate ? 'Orçamento' : 'O.S.'}</button>`
+                : ''
+            }
+          </div>
+        </div>`
+      : '';
+
     modalRoot.innerHTML = `
       <div class="modal-box">
         <div class="modal-header">
           <h3>${modalTitle}</h3>
           <button type="button" class="btn btn-ghost btn-sm" id="btn-close-modal">✕ Fechar</button>
         </div>
+        ${quickActionsBarHtml}
         <form id="order-form" class="modal-body">
           <!-- CARD: FINALIDADE DESTE REGISTRO (IDÊNTICO AO ANDROID) -->
           <div class="sub-card" style="background:#FFFFFF;">
@@ -671,6 +696,28 @@ export function openOrderModal({
     modalRoot.querySelector('#btn-close-modal')?.addEventListener('click', closeAll);
     modalRoot.querySelector('#btn-cancel-modal')?.addEventListener('click', closeAll);
 
+    modalRoot.querySelector('#btn-modal-print-pdf')?.addEventListener('click', () => {
+      if (!onPrint) return;
+      syncTopFields();
+      const snapshot = JSON.parse(JSON.stringify(draft));
+      snapshot.laborPrice = computeOrderTotals(snapshot).laborTotal;
+      onPrint(snapshot);
+    });
+
+    modalRoot.querySelector('#btn-modal-whatsapp')?.addEventListener('click', () => {
+      syncTopFields();
+      const snapshot = JSON.parse(JSON.stringify(draft));
+      snapshot.laborPrice = computeOrderTotals(snapshot).laborTotal;
+      const url = buildWhatsAppUrl(snapshot);
+      window.open(url, '_blank', 'noopener');
+    });
+
+    modalRoot.querySelector('#btn-modal-delete-order')?.addEventListener('click', async () => {
+      if (!existingOrder || !onDelete) return;
+      const deleted = await onDelete(existingOrder.id);
+      if (deleted) closeAll();
+    });
+
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       syncTopFields();
@@ -697,7 +744,7 @@ export function openOrderModal({
   render();
 }
 
-export function openCustomerModal({ existingCustomer, onSave }) {
+export function openCustomerModal({ existingCustomer, onSave, onDelete }) {
   const modalRoot = document.getElementById('modal-root');
   if (!modalRoot) return;
 
@@ -718,8 +765,8 @@ export function openCustomerModal({ existingCustomer, onSave }) {
   modalRoot.innerHTML = `
     <div class="modal-box modal-sm">
       <div class="modal-header">
-        <h3>${existingCustomer ? 'Editar Cliente' : 'Novo Cliente'}</h3>
-        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-cust">✕</button>
+        <h3>${existingCustomer ? `Cliente — ${escapeHtml(draft.name)}` : 'Novo Cliente'}</h3>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-close-cust">✕ Fechar</button>
       </div>
       <form id="customer-form" class="modal-body">
         <label class="field">
@@ -752,6 +799,11 @@ export function openCustomerModal({ existingCustomer, onSave }) {
         </div>
       </form>
       <div class="modal-footer">
+        ${
+          existingCustomer && onDelete
+            ? `<button type="button" class="btn btn-danger-light" id="btn-delete-cust" style="margin-right:auto;">🗑 Excluir Cliente</button>`
+            : ''
+        }
         <button type="button" class="btn btn-outline" id="btn-cancel-cust">Cancelar</button>
         <button type="submit" form="customer-form" class="btn btn-amber" id="btn-save-cust">Salvar Cliente</button>
       </div>
@@ -766,6 +818,11 @@ export function openCustomerModal({ existingCustomer, onSave }) {
 
   modalRoot.querySelector('#btn-close-cust')?.addEventListener('click', closeAll);
   modalRoot.querySelector('#btn-cancel-cust')?.addEventListener('click', closeAll);
+  modalRoot.querySelector('#btn-delete-cust')?.addEventListener('click', async () => {
+    if (!existingCustomer || !onDelete) return;
+    const deleted = await onDelete(existingCustomer.id);
+    if (deleted) closeAll();
+  });
 
   modalRoot.querySelector('#customer-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();

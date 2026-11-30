@@ -499,13 +499,16 @@ function renderActiveTab() {
           existingOrder: order,
           allOrders: state.orders,
           customers: state.customers,
-          onSave: saveWorkOrderToCloud
+          onSave: saveWorkOrderToCloud,
+          onPrint: (draftOrder) =>
+            printWorkOrderDocument(draftOrder, state.pdfSection4, { includePrices: true }),
+          onDelete: async (idToDelete) => {
+            if (!confirm(`Excluir permanentemente o registro ${idToDelete}?`)) return false;
+            await deleteDoc(doc(db, 'work_orders', idToDelete));
+            showToast(`Registro ${idToDelete} excluído.`);
+            return true;
+          }
         });
-      },
-      onDeleteOrder: async (orderId) => {
-        if (!confirm(`Excluir permanentemente o registro ${orderId}?`)) return;
-        await deleteDoc(doc(db, 'work_orders', orderId));
-        showToast(`Registro ${orderId} excluído.`);
       }
     });
   } else if (state.activeTab === 'customers') {
@@ -524,13 +527,14 @@ function renderActiveTab() {
         if (!c) return;
         openCustomerModal({
           existingCustomer: c,
-          onSave: (updated) => saveCustomerToCloud(updated)
+          onSave: (updated) => saveCustomerToCloud(updated),
+          onDelete: async (idToDelete) => {
+            if (!confirm('Excluir este cliente do cadastro?')) return false;
+            await deleteDoc(doc(db, 'customers', idToDelete));
+            showToast('Cliente excluído.');
+            return true;
+          }
         });
-      },
-      onDeleteCustomer: async (id) => {
-        if (!confirm('Excluir este cliente do cadastro?')) return;
-        await deleteDoc(doc(db, 'customers', id));
-        showToast('Cliente excluído.');
       }
     });
   } else if (state.activeTab === 'pdf4') {

@@ -1,7 +1,6 @@
 import {
   DEFAULT_PDF_SECTION4,
   STATUS_META,
-  buildWhatsAppUrl,
   computeOrderTotals,
   escapeHtml,
   formatBRL,
@@ -52,10 +51,9 @@ export function renderOrdersView(container, state, actions) {
       const totals = computeOrderTotals(order);
       const doorsCount = (order.doors || []).length;
       const isSigned = Boolean(order.customerSignatureBase64);
-      const waUrl = buildWhatsAppUrl(order);
 
       return `
-        <tr>
+        <tr class="clickable-row" data-open-order="${escapeHtml(order.id)}" tabindex="0" role="button" aria-label="Abrir ${escapeHtml(order.id)} - ${escapeHtml(order.clientName || 'Sem nome')}">
           <td>
             <div class="cell-main mono">${escapeHtml(order.id)}</div>
             <div class="cell-sub">${escapeHtml(order.serviceDate || '—')}</div>
@@ -66,22 +64,19 @@ export function renderOrdersView(container, state, actions) {
           </td>
           <td>
             <div>${escapeHtml(order.technicianName || '—')}</div>
-            <div class="cell-sub">${doorsCount} ${doorsCount === 1 ? 'porta' : 'portas'}</div>
+            <div class="cell-sub">${doorsCount} ${doorsCount === 1 ? 'equipamento' : 'equipamentos'}</div>
           </td>
           <td>
             <span class="pill ${meta.pillClass}">${escapeHtml(meta.label)}</span>
             <div class="cell-sub">${isSigned ? '✓ Assinada' : 'Sem assinatura'}</div>
           </td>
           <td>
-            <div class="cell-main">${formatBRL(totals.effectiveTotal)}</div>
-            ${totals.hasDiscount ? `<div class="cell-sub">Desc. de ${formatBRL(totals.rawTotal)}</div>` : ''}
-          </td>
-          <td>
-            <div class="actions-row">
-              <button type="button" class="btn btn-amber btn-sm" data-print-pdf="${escapeHtml(order.id)}" title="Imprimir ou Salvar PDF">PDF</button>
-              <a class="btn btn-whatsapp btn-sm" href="${waUrl}" target="_blank" rel="noopener">WhatsApp</a>
-              <button type="button" class="btn btn-blue btn-sm" data-edit-order="${escapeHtml(order.id)}">Editar</button>
-              <button type="button" class="btn btn-danger-light btn-sm" data-delete-order="${escapeHtml(order.id)}">Excluir</button>
+            <div class="row-end-cell">
+              <div>
+                <div class="cell-main">${formatBRL(totals.effectiveTotal)}</div>
+                ${totals.hasDiscount ? `<div class="cell-sub">Desc. de ${formatBRL(totals.rawTotal)}</div>` : ''}
+              </div>
+              <span class="row-chevron" aria-hidden="true">›</span>
             </div>
           </td>
         </tr>`;
@@ -130,10 +125,9 @@ export function renderOrdersView(container, state, actions) {
                    <tr>
                      <th>Número / Data</th>
                      <th>Cliente</th>
-                     <th>Técnico / Portas</th>
+                     <th>Técnico / Equip.</th>
                      <th>Status</th>
                      <th>Valor</th>
-                     <th>Ações</th>
                    </tr>
                  </thead>
                  <tbody>${rowsHtml}</tbody>
@@ -148,15 +142,16 @@ export function renderOrdersView(container, state, actions) {
   container.querySelectorAll('[data-status-filter]').forEach((btn) =>
     btn.addEventListener('click', () => actions.onFilterStatus(btn.dataset.statusFilter))
   );
-  container.querySelectorAll('[data-print-pdf]').forEach((btn) =>
-    btn.addEventListener('click', () => actions.onPrintOrder(btn.dataset.printPdf, true))
-  );
-  container.querySelectorAll('[data-edit-order]').forEach((btn) =>
-    btn.addEventListener('click', () => actions.onEditOrder(btn.dataset.editOrder))
-  );
-  container.querySelectorAll('[data-delete-order]').forEach((btn) =>
-    btn.addEventListener('click', () => actions.onDeleteOrder(btn.dataset.deleteOrder))
-  );
+  container.querySelectorAll('[data-open-order]').forEach((row) => {
+    const open = () => actions.onEditOrder(row.dataset.openOrder);
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open();
+      }
+    });
+  });
 }
 
 export function renderCustomersView(container, state, actions) {
@@ -176,19 +171,18 @@ export function renderCustomersView(container, state, actions) {
     .map((c) => {
       const doors = c.registeredDoors || [];
       return `
-        <tr>
+        <tr class="clickable-row" data-open-customer="${escapeHtml(c.id)}" tabindex="0" role="button" aria-label="Abrir cliente ${escapeHtml(c.name)}">
           <td>
             <div class="cell-main">${escapeHtml(c.name)}</div>
             <div class="cell-sub">${escapeHtml(c.document || 'Sem documento')}</div>
           </td>
           <td>${escapeHtml(c.phone || '—')}</td>
           <td>${escapeHtml(getFullAddress(c) || '—')}</td>
-          <td><span class="pill pill-neutral">${doors.length} ${doors.length === 1 ? 'porta' : 'portas'}</span></td>
-          <td>${escapeHtml(c.lastServiceDate || '—')}</td>
+          <td><span class="pill pill-neutral">${doors.length} ${doors.length === 1 ? 'equipamento' : 'equipamentos'}</span></td>
           <td>
-            <div class="actions-row">
-              <button type="button" class="btn btn-blue btn-sm" data-edit-customer="${escapeHtml(c.id)}">Editar</button>
-              <button type="button" class="btn btn-danger-light btn-sm" data-delete-customer="${escapeHtml(c.id)}">Excluir</button>
+            <div class="row-end-cell">
+              <span>${escapeHtml(c.lastServiceDate || '—')}</span>
+              <span class="row-chevron" aria-hidden="true">›</span>
             </div>
           </td>
         </tr>`;
@@ -211,9 +205,8 @@ export function renderCustomersView(container, state, actions) {
                      <th>Cliente</th>
                      <th>Telefone</th>
                      <th>Endereço</th>
-                     <th>Portas</th>
+                     <th>Equipamentos</th>
                      <th>Último Atendimento</th>
-                     <th>Ações</th>
                    </tr>
                  </thead>
                  <tbody>${rowsHtml}</tbody>
@@ -224,12 +217,16 @@ export function renderCustomersView(container, state, actions) {
   `;
 
   container.querySelector('#customers-search')?.addEventListener('input', (e) => actions.onSearchCustomers(e.target.value));
-  container.querySelectorAll('[data-edit-customer]').forEach((btn) =>
-    btn.addEventListener('click', () => actions.onEditCustomer(btn.dataset.editCustomer))
-  );
-  container.querySelectorAll('[data-delete-customer]').forEach((btn) =>
-    btn.addEventListener('click', () => actions.onDeleteCustomer(btn.dataset.deleteCustomer))
-  );
+  container.querySelectorAll('[data-open-customer]').forEach((row) => {
+    const open = () => actions.onEditCustomer(row.dataset.openCustomer);
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        open();
+      }
+    });
+  });
 }
 
 export function renderPdfSection4View(container, state, actions) {
