@@ -1,4 +1,5 @@
 import {
+  EQUIPMENT_TYPES,
   STATUS_META,
   buildWhatsAppUrl,
   computeOrderTotals,
@@ -6,6 +7,7 @@ import {
   formatBRL,
   formatBRLInput,
   generateNextOrderId,
+  isNewEquipmentEstimate,
   maskBRLInputElement,
   nowBrTime,
   parseBRLInput,
@@ -20,6 +22,7 @@ function createEmptyDoor() {
     doorType: 'Deslizante Automática 1 Folha',
     motorModel: 'Central DC 24V com Nobreak',
     dimensions: '3.20m x 2.40m',
+    glassAndFinish: '',
     tagId: '',
     checklist: {
       safetySensors: 'OK',
@@ -66,6 +69,9 @@ export function openOrderModal({
         startTime: nowBrTime(),
         endTime: '',
         status: 'IN_PROGRESS',
+        estimateType: 'MAINTENANCE',
+        deliveryTerm: '',
+        paymentTerms: '',
         technicalDescription: '',
         parts: [],
         laborPrice: 0,
@@ -82,15 +88,21 @@ export function openOrderModal({
         doors: [createEmptyDoor()]
       };
 
+  if (!draft.estimateType) draft.estimateType = 'MAINTENANCE';
+  if (draft.deliveryTerm === undefined) draft.deliveryTerm = '';
+  if (draft.paymentTerms === undefined) draft.paymentTerms = '';
   if (!draft.doors || draft.doors.length === 0) {
     draft.doors = [createEmptyDoor()];
   }
 
   let simulatedDiscountPct = '';
+  const customTypeDoors = new Set();
 
   function render(options = {}) {
     const prevScrollTop = modalRoot.querySelector('.modal-body')?.scrollTop ?? 0;
     const isEstimate = draft.status === 'ESTIMATE';
+    const isNewEquip = isNewEquipmentEstimate(draft);
+    const isMaintEstimate = isEstimate && !isNewEquip;
     const totals = computeOrderTotals(draft);
     const doorCount = draft.doors.length;
     const equipLabel = doorCount === 1 ? '1 equipamento' : `${doorCount} equipamentos`;
@@ -109,25 +121,48 @@ export function openOrderModal({
       .join('');
 
     const clientSuffix = draft.clientName ? ` — ${escapeHtml(draft.clientName)}` : '';
-    const modalTitle = isEstimate
+    const modalTitle = isNewEquip
       ? existingOrder
-        ? `Orçamento ${escapeHtml(draft.id)}${clientSuffix}`
-        : `Novo Orçamento (${escapeHtml(draft.id)})`
-      : existingOrder
-        ? `O.S. ${escapeHtml(draft.id)}${clientSuffix}`
-        : `Nova O.S. (${escapeHtml(draft.id)})`;
+        ? `Orçamento Equip. Novo ${escapeHtml(draft.id)}${clientSuffix}`
+        : `Novo Orçamento — Equipamento Novo (${escapeHtml(draft.id)})`
+      : isEstimate
+        ? existingOrder
+          ? `Orçamento Manutenção ${escapeHtml(draft.id)}${clientSuffix}`
+          : `Novo Orçamento — Manutenção (${escapeHtml(draft.id)})`
+        : existingOrder
+          ? `O.S. ${escapeHtml(draft.id)}${clientSuffix}`
+          : `Nova O.S. (${escapeHtml(draft.id)})`;
 
     const doorsHtml = draft.doors
       .map((door, dIdx) => {
         const doorParts = door.parts || [];
+        const doorKey = door.id || String(dIdx);
+        const currentType = String(door.doorType || '').trim();
+        const isStandardType = EQUIPMENT_TYPES.includes(currentType);
+        const isOtherType =
+          customTypeDoors.has(doorKey) || (!isStandardType && currentType.length > 0);
+        const selectedDropdownVal = isStandardType
+          ? currentType
+          : isOtherType
+            ? '__OTHER__'
+            : EQUIPMENT_TYPES[0];
+
+        const doorTypeOptionsHtml = [
+          ...EQUIPMENT_TYPES.map(
+            (t) =>
+              `<option value="${escapeHtml(t)}" ${selectedDropdownVal === t ? 'selected' : ''}>${escapeHtml(t)}</option>`
+          ),
+          `<option value="__OTHER__" ${selectedDropdownVal === '__OTHER__' ? 'selected' : ''}>Outro (especificar)</option>`
+        ].join('');
+
         const partsRowsHtml = doorParts
           .map(
             (part, pIdx) => `
             <div class="parts-table-row">
-              <input type="text" data-door-part="${dIdx}:${pIdx}:description" value="${escapeHtml(part.description)}" placeholder="Ex: Roldana Nylon 60mm" aria-label="Descrição da Peça" />
+              <input type="text" data-door-part="${dIdx}:${pIdx}:description" value="${escapeHtml(part.description)}" placeholder="${isNewEquip ? 'Ex: Kit Automatizador / Sensor / Nobreak' : 'Ex: Roldana Nylon 60mm'}" aria-label="${isNewEquip ? 'Descrição do Item' : 'Descrição da Peça'}" />
               <input type="number" min="1" data-door-part="${dIdx}:${pIdx}:quantity" value="${Number(part.quantity) || 1}" aria-label="Quantidade" />
               <input type="text" inputmode="numeric" data-currency="brl" data-door-part="${dIdx}:${pIdx}:unitPrice" value="${formatBRLInput(part.unitPrice)}" placeholder="R$ 0,00" aria-label="Valor Unitário (R$)" />
-              <button type="button" class="btn btn-danger-light btn-icon-trash" data-remove-part="${dIdx}:${pIdx}" title="Remover peça" aria-label="Remover peça">
+              <button type="button" class="btn btn-danger-light btn-icon-trash" data-remove-part="${dIdx}:${pIdx}" title="Remover item" aria-label="Remover item">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="3 6 5 6 21 6"></polyline>
                   <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
@@ -144,7 +179,7 @@ export function openOrderModal({
           doorParts.length > 0
             ? `<div class="parts-table">
                  <div class="parts-table-header">
-                   <span>Descrição da Peça</span>
+                   <span>${isNewEquip ? 'Equipamento / Acessório Incluso' : 'Descrição da Peça'}</span>
                    <span>Qtd</span>
                    <span>Valor (R$)</span>
                    <span></span>
@@ -174,12 +209,17 @@ export function openOrderModal({
               </label>
               <label class="field">
                 <span>Tipo de Equipamento / Porta</span>
-                <input data-door-field="${dIdx}:doorType" value="${escapeHtml(door.doorType)}" />
+                <select data-door-type-select="${dIdx}">${doorTypeOptionsHtml}</select>
+                ${
+                  isOtherType
+                    ? `<input data-door-field="${dIdx}:doorType" value="${escapeHtml(isStandardType ? '' : door.doorType)}" placeholder="Especifique o tipo de equipamento" style="margin-top:6px;" />`
+                    : ''
+                }
               </label>
             </div>
             <div class="grid-3">
               <label class="field">
-                <span>Motor / Central</span>
+                <span>${isNewEquip ? 'Modelo do Automatizador / Central' : 'Motor / Central'}</span>
                 <input data-door-field="${dIdx}:motorModel" value="${escapeHtml(door.motorModel)}" />
               </label>
               <label class="field">
@@ -187,23 +227,38 @@ export function openOrderModal({
                 <input data-door-field="${dIdx}:dimensions" value="${escapeHtml(door.dimensions)}" />
               </label>
               <label class="field">
-                <span>Mão de Obra deste Equipamento (R$)</span>
+                <span>${isNewEquip ? 'Instalação deste Equipamento (R$)' : 'Mão de Obra deste Equipamento (R$)'}</span>
                 <input type="text" inputmode="numeric" data-currency="brl" data-door-field="${dIdx}:laborPrice" value="${formatBRLInput(door.laborPrice)}" placeholder="R$ 0,00" />
               </label>
             </div>
-            <div class="grid-2">
-              <label class="field">
-                <span>Diagnóstico Técnico</span>
-                <textarea data-door-field="${dIdx}:diagnosis" rows="2">${escapeHtml(door.diagnosis)}</textarea>
-              </label>
-              <label class="field">
-                <span>Serviços Executados / Propostos</span>
-                <textarea data-door-field="${dIdx}:technicalDescription" rows="2">${escapeHtml(door.technicalDescription)}</textarea>
-              </label>
-            </div>
+            ${
+              isNewEquip
+                ? `<label class="field">
+                     <span>Folhas / Vidro / Acabamento</span>
+                     <input data-door-field="${dIdx}:glassAndFinish" value="${escapeHtml(door.glassAndFinish || '')}" placeholder="Ex: Vidro temperado 10mm incolor, perfil alumínio preto (ou fornecido pelo cliente)" />
+                   </label>
+                   <label class="field">
+                     <span>Especificações Técnicas / Detalhes da Instalação</span>
+                     <textarea data-door-field="${dIdx}:technicalDescription" rows="2" placeholder="Detalhes construtivos, acionamento, sensores inclusos, etc.">${escapeHtml(door.technicalDescription)}</textarea>
+                   </label>`
+                : `<div class="grid-2">
+                     <label class="field">
+                       <span>Diagnóstico Técnico</span>
+                       <textarea data-door-field="${dIdx}:diagnosis" rows="2">${escapeHtml(door.diagnosis)}</textarea>
+                     </label>
+                     <label class="field">
+                       <span>Serviços Executados / Propostos</span>
+                       <textarea data-door-field="${dIdx}:technicalDescription" rows="2">${escapeHtml(door.technicalDescription)}</textarea>
+                     </label>
+                   </div>`
+            }
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:12.5px;color:#0F2A4A;">Peças deste Equipamento (${doorParts.length})</strong>
-              <button type="button" class="btn btn-amber btn-sm" data-add-part="${dIdx}">+ Adicionar Peça</button>
+              <strong style="font-size:12.5px;color:#0F2A4A;">${
+                isNewEquip
+                  ? `Equipamentos, Kit e Acessórios Inclusos (${doorParts.length})`
+                  : `Peças deste Equipamento (${doorParts.length})`
+              }</strong>
+              <button type="button" class="btn btn-amber btn-sm" data-add-part="${dIdx}">${isNewEquip ? '+ Adicionar Item' : '+ Adicionar Peça'}</button>
             </div>
             ${partsSectionHtml}
           </div>`;
@@ -238,19 +293,23 @@ export function openOrderModal({
         </div>
         ${quickActionsBarHtml}
         <form id="order-form" class="modal-body">
-          <!-- CARD: FINALIDADE DESTE REGISTRO (IDÊNTICO AO ANDROID) -->
+          <!-- CARD: FINALIDADE DESTE REGISTRO -->
           <div class="sub-card" style="background:#FFFFFF;">
             <div>
               <div class="sub-card-title">Finalidade deste Registro</div>
               <div style="font-size:12px;color:#64748B;margin-top:3px;">
-                Selecione se deseja registrar um Orçamento inicial ou abrir uma O.S. de execução:
+                Selecione se deseja registrar um Orçamento de Manutenção, um Orçamento de Equipamento Novo ou uma Ordem de Serviço:
               </div>
             </div>
 
             <div class="doc-type-grid">
-              <button type="button" id="btn-doc-type-estimate" class="doc-type-btn ${isEstimate ? 'active-estimate' : ''}">
+              <button type="button" id="btn-doc-type-estimate" class="doc-type-btn ${isMaintEstimate ? 'active-estimate' : ''}">
                 <span>📄</span>
-                <span>Orçamento Inicial</span>
+                <span>Orçamento — Manutenção</span>
+              </button>
+              <button type="button" id="btn-doc-type-new-equip" class="doc-type-btn ${isNewEquip ? 'active-new-equipment' : ''}">
+                <span>✨</span>
+                <span>Orçamento — Equip. Novo</span>
               </button>
               <button type="button" id="btn-doc-type-os" class="doc-type-btn ${!isEstimate ? 'active-os' : ''}">
                 <span>🔧</span>
@@ -274,7 +333,7 @@ export function openOrderModal({
                 <input name="serviceDate" value="${escapeHtml(draft.serviceDate)}" placeholder="dd/mm/aaaa" />
               </label>
               <label class="field">
-                <span>Técnico Responsável</span>
+                <span>${isNewEquip ? 'Consultor / Técnico' : 'Técnico Responsável'}</span>
                 <input name="technicianName" value="${escapeHtml(draft.technicianName)}" />
               </label>
             </div>
@@ -320,8 +379,8 @@ export function openOrderModal({
               </label>
             </div>
             <label class="field">
-              <span>Defeito Relatado pelo Cliente</span>
-              <input name="reportedDefect" value="${escapeHtml(draft.reportedDefect)}" placeholder="Descrição do problema relatado" />
+              <span>${isNewEquip ? 'Escopo / Referência do Projeto' : 'Defeito Relatado pelo Cliente'}</span>
+              <input name="reportedDefect" value="${escapeHtml(draft.reportedDefect)}" placeholder="${isNewEquip ? 'Ex: Fornecimento e instalação de porta automática na entrada principal' : 'Descrição do problema relatado'}" />
             </label>
           </div>
 
@@ -332,27 +391,44 @@ export function openOrderModal({
 
           ${doorsHtml}
 
-          <!-- CARD: FECHAMENTO, HORÁRIO E RESPONSÁVEL -->
+          <!-- CARD: FECHAMENTO / CONDIÇÕES COMERCIAIS E RESPONSÁVEL -->
           <div class="sub-card">
-            <div class="sub-card-title">Fechamento, Horário e Responsável</div>
-            <div class="grid-3">
-              <label class="field">
-                <span>Hora Início</span>
-                <input name="startTime" value="${escapeHtml(draft.startTime)}" placeholder="09:00" />
-              </label>
-              <label class="field">
-                <span>Hora Fim</span>
-                <input name="endTime" value="${escapeHtml(draft.endTime)}" placeholder="11:30" />
-              </label>
-              <label class="field">
-                <span>Validade do Orçamento (dias)</span>
-                <input type="number" min="1" name="quoteValidityDays" value="${Number(draft.quoteValidityDays) || 15}" />
-              </label>
-            </div>
+            <div class="sub-card-title">${isNewEquip ? 'Condições Comerciais e Responsável' : 'Fechamento, Horário e Responsável'}</div>
+            ${
+              isNewEquip
+                ? `<div class="grid-3">
+                     <label class="field">
+                       <span>Prazo de Entrega / Instalação</span>
+                       <input name="deliveryTerm" value="${escapeHtml(draft.deliveryTerm)}" placeholder="Ex: 15 dias úteis após aprovação" />
+                     </label>
+                     <label class="field">
+                       <span>Condições de Pagamento</span>
+                       <input name="paymentTerms" value="${escapeHtml(draft.paymentTerms)}" placeholder="Ex: 50% sinal + 50% na entrega" />
+                     </label>
+                     <label class="field">
+                       <span>Validade da Proposta (dias)</span>
+                       <input type="number" min="1" name="quoteValidityDays" value="${Number(draft.quoteValidityDays) || 15}" />
+                     </label>
+                   </div>`
+                : `<div class="grid-3">
+                     <label class="field">
+                       <span>Hora Início</span>
+                       <input name="startTime" value="${escapeHtml(draft.startTime)}" placeholder="09:00" />
+                     </label>
+                     <label class="field">
+                       <span>Hora Fim</span>
+                       <input name="endTime" value="${escapeHtml(draft.endTime)}" placeholder="11:30" />
+                     </label>
+                     <label class="field">
+                       <span>Validade do Orçamento (dias)</span>
+                       <input type="number" min="1" name="quoteValidityDays" value="${Number(draft.quoteValidityDays) || 15}" />
+                     </label>
+                   </div>`
+            }
             <div class="grid-2">
               <label class="field">
-                <span>Nome do Responsável no Local</span>
-                <input name="customerSignerName" value="${escapeHtml(draft.customerSignerName)}" placeholder="Quem acompanhou / recebeu o serviço" />
+                <span>${isNewEquip ? 'Responsável pela Aprovação / Contato' : 'Nome do Responsável no Local'}</span>
+                <input name="customerSignerName" value="${escapeHtml(draft.customerSignerName)}" placeholder="${isNewEquip ? 'Quem receberá / aprovará a proposta' : 'Quem acompanhou / recebeu o serviço'}" />
               </label>
               <label class="field">
                 <span>Documento (RG / CPF / Cargo)</span>
@@ -360,8 +436,8 @@ export function openOrderModal({
               </label>
             </div>
             <label class="field">
-              <span>Observações Técnicas Gerais</span>
-              <textarea name="technicalDescription" rows="2">${escapeHtml(draft.technicalDescription)}</textarea>
+              <span>${isNewEquip ? 'Observações / Pré-requisitos de Obra' : 'Observações Técnicas Gerais'}</span>
+              <textarea name="technicalDescription" rows="2" placeholder="${isNewEquip ? 'Ex: Ponto de energia 220V próximo ao vão e acabamento de alvenaria por conta do cliente' : ''}">${escapeHtml(draft.technicalDescription)}</textarea>
             </label>
             ${
               draft.customerSignatureBase64
@@ -375,37 +451,45 @@ export function openOrderModal({
 
           <!-- CARD: MÃO DE OBRA TÉCNICA & RESUMO FINANCEIRO (IGUAL AO APP ANDROID) -->
           <div class="sub-card" style="background:#FFFFFF;">
-            <div class="sub-card-title">Mão de Obra Técnica &amp; Resumo Financeiro</div>
+            <div class="sub-card-title">${isNewEquip ? 'Instalação Técnica &amp; Resumo Financeiro da Proposta' : 'Mão de Obra Técnica &amp; Resumo Financeiro'}</div>
 
             <div id="fin-door-labor-notice" class="fin-labor-notice ${totals.hasDoorLabor ? '' : 'hidden'}">
               <div class="fin-labor-notice-title">
-                Mão de Obra por Equipamento: <span id="fin-door-labor-notice-val">${formatBRL(totals.doorsLabor)}</span> (${equipLabel})
+                ${isNewEquip ? 'Instalação por Equipamento' : 'Mão de Obra por Equipamento'}: <span id="fin-door-labor-notice-val">${formatBRL(totals.doorsLabor)}</span> (${equipLabel})
               </div>
               <div class="fin-labor-notice-sub">
-                A mão de obra foi individualizada em cada equipamento acima.
+                ${isNewEquip ? 'O valor da instalação foi individualizado em cada equipamento acima.' : 'A mão de obra foi individualizada em cada equipamento acima.'}
               </div>
             </div>
 
             <label id="fin-general-labor-field" class="field ${totals.hasDoorLabor ? 'hidden' : ''}">
-              <span>Valor Mão de Obra Técnica (R$)</span>
+              <span>${isNewEquip ? 'Valor da Instalação Técnica (R$)' : 'Valor Mão de Obra Técnica (R$)'}</span>
               <input type="text" inputmode="numeric" data-currency="brl" name="laborPrice" value="${formatBRLInput(draft.laborPrice)}" placeholder="R$ 0,00" />
             </label>
 
             <div class="financial-summary-box">
               <div class="fin-row">
-                <span>Peças dos Equipamentos (${equipLabel}):</span>
+                <span>${isNewEquip ? `Equipamentos, Kit &amp; Acessórios (${equipLabel}):` : `Peças dos Equipamentos (${equipLabel}):`}</span>
                 <span id="fin-doors-parts">${formatBRL(totals.doorsParts)}</span>
               </div>
               <div id="fin-general-parts-row" class="fin-row ${totals.generalParts > 0 ? '' : 'hidden'}">
-                <span>Materiais Gerais / Insumos:</span>
+                <span>${isNewEquip ? 'Itens / Acessórios Gerais:' : 'Materiais Gerais / Insumos:'}</span>
                 <span id="fin-general-parts">${formatBRL(totals.generalParts)}</span>
               </div>
               <div class="fin-row fin-row-bold">
-                <span>Subtotal Peças &amp; Materiais:</span>
+                <span>${isNewEquip ? 'Subtotal Equipamentos &amp; Acessórios:' : 'Subtotal Peças &amp; Materiais:'}</span>
                 <span id="fin-parts-subtotal">${formatBRL(totals.partsTotal)}</span>
               </div>
               <div class="fin-row">
-                <span id="fin-labor-label">${totals.hasDoorLabor ? 'Mão de Obra Técnica (Equipamentos):' : 'Mão de Obra Técnica:'}</span>
+                <span id="fin-labor-label">${
+                  isNewEquip
+                    ? totals.hasDoorLabor
+                      ? 'Instalação Técnica (Equipamentos):'
+                      : 'Instalação Técnica:'
+                    : totals.hasDoorLabor
+                      ? 'Mão de Obra Técnica (Equipamentos):'
+                      : 'Mão de Obra Técnica:'
+                }</span>
                 <span id="fin-labor-value">${formatBRL(totals.laborTotal)}</span>
               </div>
 
@@ -472,8 +556,10 @@ export function openOrderModal({
       draft.clientCity = String(fd.get('clientCity') || '');
       draft.clientState = String(fd.get('clientState') || '');
       draft.reportedDefect = String(fd.get('reportedDefect') || '');
-      draft.startTime = String(fd.get('startTime') || '');
-      draft.endTime = String(fd.get('endTime') || '');
+      if (fd.has('startTime')) draft.startTime = String(fd.get('startTime') || '');
+      if (fd.has('endTime')) draft.endTime = String(fd.get('endTime') || '');
+      if (fd.has('deliveryTerm')) draft.deliveryTerm = String(fd.get('deliveryTerm') || '');
+      if (fd.has('paymentTerms')) draft.paymentTerms = String(fd.get('paymentTerms') || '');
       draft.laborPrice = parseBRLInput(fd.get('laborPrice'));
       const disc = parseBRLInput(fd.get('discountedTotal'));
       draft.discountedTotal = disc > 0 ? disc : null;
@@ -506,9 +592,13 @@ export function openOrderModal({
 
       const laborLabelEl = modalRoot.querySelector('#fin-labor-label');
       if (laborLabelEl) {
-        laborLabelEl.textContent = t.hasDoorLabor
-          ? 'Mão de Obra Técnica (Equipamentos):'
-          : 'Mão de Obra Técnica:';
+        laborLabelEl.textContent = isNewEquip
+          ? t.hasDoorLabor
+            ? 'Instalação Técnica (Equipamentos):'
+            : 'Instalação Técnica:'
+          : t.hasDoorLabor
+            ? 'Mão de Obra Técnica (Equipamentos):'
+            : 'Mão de Obra Técnica:';
       }
 
       const laborValEl = modalRoot.querySelector('#fin-labor-value');
@@ -567,6 +657,14 @@ export function openOrderModal({
     modalRoot.querySelector('#btn-doc-type-estimate')?.addEventListener('click', () => {
       syncTopFields();
       draft.status = 'ESTIMATE';
+      draft.estimateType = 'MAINTENANCE';
+      render();
+    });
+
+    modalRoot.querySelector('#btn-doc-type-new-equip')?.addEventListener('click', () => {
+      syncTopFields();
+      draft.status = 'ESTIMATE';
+      draft.estimateType = 'NEW_EQUIPMENT';
       render();
     });
 
@@ -582,6 +680,26 @@ export function openOrderModal({
       syncTopFields();
       draft.status = e.target.value;
       render();
+    });
+
+    form.querySelectorAll('[data-door-type-select]').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        syncTopFields();
+        const dIdx = Number(sel.dataset.doorTypeSelect);
+        const door = draft.doors[dIdx];
+        const doorKey = door.id || String(dIdx);
+        if (sel.value === '__OTHER__') {
+          customTypeDoors.add(doorKey);
+          if (EQUIPMENT_TYPES.includes(door.doorType)) {
+            door.doorType = '';
+          }
+          render({ focusSelector: `[data-door-field="${dIdx}:doorType"]` });
+        } else {
+          customTypeDoors.delete(doorKey);
+          door.doorType = sel.value;
+          render();
+        }
+      });
     });
 
     form.addEventListener('input', (e) => {

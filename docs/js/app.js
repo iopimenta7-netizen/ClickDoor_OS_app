@@ -91,10 +91,19 @@ const btnInstallPwaAuth = document.getElementById('btn-install-pwa-auth');
 
 if (linkApkEl) linkApkEl.href = LATEST_APK_URL;
 
-// Register Service Worker for Desktop PWA installation
+// Register Service Worker for Desktop PWA installation with automatic update check
 if ('serviceWorker' in navigator) {
+  let swReloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (swReloaded) return;
+    swReloaded = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => reg.update().catch(() => {}))
+      .catch(() => {});
   });
 }
 
@@ -255,7 +264,9 @@ function startRealtimeListeners() {
           osTitle: d.osTitle || DEFAULT_PDF_SECTION4.osTitle,
           osText: d.osText || DEFAULT_PDF_SECTION4.osText,
           estimateTitle: d.estimateTitle || DEFAULT_PDF_SECTION4.estimateTitle,
-          estimateText: d.estimateText || DEFAULT_PDF_SECTION4.estimateText
+          estimateText: d.estimateText || DEFAULT_PDF_SECTION4.estimateText,
+          newEquipmentTitle: d.newEquipmentTitle || DEFAULT_PDF_SECTION4.newEquipmentTitle,
+          newEquipmentText: d.newEquipmentText || DEFAULT_PDF_SECTION4.newEquipmentText
         };
         if (state.activeTab === 'pdf4') renderActiveTab();
       }
@@ -394,13 +405,19 @@ async function saveCustomerToCloud(customer, silent = false) {
 }
 
 async function savePdfSection4ToCloud(cfg) {
-  await setDoc(doc(db, 'company_settings', 'pdf_section4'), {
-    osTitle: cfg.osTitle,
-    osText: cfg.osText,
-    estimateTitle: cfg.estimateTitle,
-    estimateText: cfg.estimateText,
-    updatedAt: Date.now()
-  });
+  await setDoc(
+    doc(db, 'company_settings', 'pdf_section4'),
+    {
+      osTitle: cfg.osTitle,
+      osText: cfg.osText,
+      estimateTitle: cfg.estimateTitle,
+      estimateText: cfg.estimateText,
+      newEquipmentTitle: cfg.newEquipmentTitle,
+      newEquipmentText: cfg.newEquipmentText,
+      updatedAt: Date.now()
+    },
+    { merge: true }
+  );
   showToast('Campo 4 do PDF salvo e sincronizado!');
 }
 

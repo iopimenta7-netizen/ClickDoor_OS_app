@@ -1,4 +1,4 @@
-const CACHE_NAME = 'clickdoor-desktop-v8';
+const CACHE_NAME = 'clickdoor-desktop-v9';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -16,7 +16,15 @@ const SHELL_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL_ASSETS))
+      .then((cache) =>
+        Promise.all(
+          SHELL_ASSETS.map((asset) =>
+            fetch(asset, { cache: 'no-cache' })
+              .then((res) => (res && res.ok ? cache.put(asset, res) : null))
+              .catch(() => null)
+          )
+        )
+      )
       .then(() => self.skipWaiting())
   );
 });
@@ -35,7 +43,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, { cache: 'no-cache' })
       .then((response) => {
         if (response && response.status === 200) {
           const clone = response.clone();

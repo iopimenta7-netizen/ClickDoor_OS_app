@@ -5,7 +5,8 @@ import {
   escapeHtml,
   formatBRL,
   formatTimestamp,
-  getFullAddress
+  getFullAddress,
+  isNewEquipmentEstimate
 } from './utils.js';
 
 export function renderOrdersView(container, state, actions) {
@@ -47,7 +48,13 @@ export function renderOrdersView(container, state, actions) {
 
   const rowsHtml = filtered
     .map((order) => {
-      const meta = STATUS_META[order.status] || { label: order.status, pillClass: 'pill-neutral' };
+      const isNewEquip = isNewEquipmentEstimate(order);
+      const isMaintEst = order.status === 'ESTIMATE' && !isNewEquip;
+      const meta = isNewEquip
+        ? { label: 'Orç. Equip. Novo', pillClass: 'pill-new-equip' }
+        : isMaintEst
+          ? { label: 'Orç. Manutenção', pillClass: 'pill-estimate' }
+          : STATUS_META[order.status] || { label: order.status, pillClass: 'pill-neutral' };
       const totals = computeOrderTotals(order);
       const doorsCount = (order.doors || []).length;
       const isSigned = Boolean(order.customerSignatureBase64);
@@ -250,14 +257,26 @@ export function renderPdfSection4View(container, state, actions) {
       </div>
 
       <div class="sub-card">
-        <div class="sub-card-title">Campo 4 — Orçamento / Proposta Técnica</div>
+        <div class="sub-card-title">Campo 4 — Orçamento de Manutenção</div>
         <label class="field">
-          <span>Título do Campo 4 (Orçamento)</span>
+          <span>Título do Campo 4 (Orçamento Manutenção)</span>
           <input name="estimateTitle" value="${escapeHtml(cfg.estimateTitle)}" required />
         </label>
         <label class="field">
-          <span>Texto do Campo 4 (Orçamento)</span>
+          <span>Texto do Campo 4 (Orçamento Manutenção)</span>
           <textarea name="estimateText" rows="5" required>${escapeHtml(cfg.estimateText)}</textarea>
+        </label>
+      </div>
+
+      <div class="sub-card">
+        <div class="sub-card-title">Campo 4 — Orçamento de Equipamento Novo</div>
+        <label class="field">
+          <span>Título do Campo 4 (Equipamento Novo)</span>
+          <input name="newEquipmentTitle" value="${escapeHtml(cfg.newEquipmentTitle)}" required />
+        </label>
+        <label class="field">
+          <span>Texto do Campo 4 (Equipamento Novo)</span>
+          <textarea name="newEquipmentText" rows="5" required>${escapeHtml(cfg.newEquipmentText)}</textarea>
         </label>
       </div>
 
@@ -274,6 +293,8 @@ export function renderPdfSection4View(container, state, actions) {
     form.osText.value = DEFAULT_PDF_SECTION4.osText;
     form.estimateTitle.value = DEFAULT_PDF_SECTION4.estimateTitle;
     form.estimateText.value = DEFAULT_PDF_SECTION4.estimateText;
+    form.newEquipmentTitle.value = DEFAULT_PDF_SECTION4.newEquipmentTitle;
+    form.newEquipmentText.value = DEFAULT_PDF_SECTION4.newEquipmentText;
   });
 
   container.querySelector('#pdf4-form')?.addEventListener('submit', async (e) => {
@@ -283,7 +304,11 @@ export function renderPdfSection4View(container, state, actions) {
       osTitle: String(fd.get('osTitle') || '').trim() || DEFAULT_PDF_SECTION4.osTitle,
       osText: String(fd.get('osText') || '').trim() || DEFAULT_PDF_SECTION4.osText,
       estimateTitle: String(fd.get('estimateTitle') || '').trim() || DEFAULT_PDF_SECTION4.estimateTitle,
-      estimateText: String(fd.get('estimateText') || '').trim() || DEFAULT_PDF_SECTION4.estimateText
+      estimateText: String(fd.get('estimateText') || '').trim() || DEFAULT_PDF_SECTION4.estimateText,
+      newEquipmentTitle:
+        String(fd.get('newEquipmentTitle') || '').trim() || DEFAULT_PDF_SECTION4.newEquipmentTitle,
+      newEquipmentText:
+        String(fd.get('newEquipmentText') || '').trim() || DEFAULT_PDF_SECTION4.newEquipmentText
     });
   });
 }

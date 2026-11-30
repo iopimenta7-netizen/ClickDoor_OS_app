@@ -407,7 +407,7 @@ html, body {
 
 .doc-type-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -415,17 +415,19 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 44px;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--slate-300);
   background: var(--slate-50);
   color: var(--slate-700);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
+  text-align: center;
 }
 
 .doc-type-btn:hover {
@@ -439,11 +441,24 @@ html, body {
   font-weight: 800;
 }
 
+.doc-type-btn.active-new-equipment {
+  background: #ECFDF5;
+  border: 2px solid #059669;
+  color: #065F46;
+  font-weight: 800;
+}
+
 .doc-type-btn.active-os {
   background: #DBEAFE;
   border: 2px solid var(--navy);
   color: var(--navy);
   font-weight: 800;
+}
+
+@media (max-width: 680px) {
+  .doc-type-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .doc-type-divider {
@@ -697,6 +712,7 @@ tbody tr:hover {
 }
 
 .pill-estimate { background: #FEF3C7; color: #92400E; }
+.pill-new-equip { background: #D1FAE5; color: #065F46; }
 .pill-pending { background: #FFEDD5; color: #9A3412; }
 .pill-progress { background: var(--blue-bg); color: #1E40AF; }
 .pill-completed { background: var(--green-bg); color: #166534; }

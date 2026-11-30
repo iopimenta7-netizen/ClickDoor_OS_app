@@ -6,12 +6,29 @@ export const STATUS_META = {
   CANCELLED: { label: 'Cancelada', pillClass: 'pill-cancelled' }
 };
 
+export const EQUIPMENT_TYPES = [
+  'Deslizante Automática 1 Folha',
+  'Deslizante Automática 2 Folhas',
+  'Retrátil Automática',
+  'Pivotante Automática 2 Folhas',
+  'Pivotante Automática 1 Folha',
+  'Cancela Automática',
+  'Controle de Acesso'
+];
+
+export function isNewEquipmentEstimate(order) {
+  return order?.status === 'ESTIMATE' && order?.estimateType === 'NEW_EQUIPMENT';
+}
+
 export const DEFAULT_PDF_SECTION4 = {
   osTitle: '4. OBSERVAÇÕES & TERMO DE GARANTIA',
   osText: 'Garantia legal de 90 dias nas peças e serviços executados.',
   estimateTitle: '4. CONDIÇÕES GERAIS DA PROPOSTA TÉCNICA',
   estimateText:
-    'Proposta válida por 15 dias corridos. Sujeito à aprovação prévia para agendamento dos serviços. Garantia legal de 90 dias nas peças e serviços executados.'
+    'Proposta válida por 15 dias corridos. Sujeito à aprovação prévia para agendamento dos serviços. Garantia legal de 90 dias nas peças e serviços executados.',
+  newEquipmentTitle: '4. CONDIÇÕES GERAIS E GARANTIA — EQUIPAMENTO NOVO',
+  newEquipmentText:
+    'Proposta válida pelo prazo informado. Garantia de 12 meses contra defeitos de fabricação no automatizador e 90 dias na instalação técnica, excluindo danos por mau uso, quedas de energia ou intervenção de terceiros. Ponto elétrico 110/220V próximo ao vão e acabamento de alvenaria por conta do cliente.'
 };
 
 export function escapeHtml(str) {
@@ -232,19 +249,26 @@ export function generateInviteCodeString(role) {
 
 export function buildWhatsAppUrl(order) {
   const isEstimate = order.status === 'ESTIMATE';
+  const isNewEquip = isNewEquipmentEstimate(order);
   const totals = computeOrderTotals(order);
   const cleanPhone = String(order.clientPhone || '').replace(/\D/g, '');
   const phoneWithCountry =
     cleanPhone.length >= 10 && !cleanPhone.startsWith('55') ? `55${cleanPhone}` : cleanPhone;
 
+  const docHeader = isNewEquip
+    ? `✨ *ORÇAMENTO — EQUIPAMENTO NOVO Nº ${order.id}*`
+    : isEstimate
+      ? `📄 *ORÇAMENTO — MANUTENÇÃO Nº ${order.id}*`
+      : `📋 *ORDEM DE SERVIÇO Nº ${order.id}*`;
+
   const lines = [
     `*CLICK DOOR - PORTAS AUTOMÁTICAS*`,
-    isEstimate ? `📄 *ORÇAMENTO Nº ${order.id}*` : `📋 *ORDEM DE SERVIÇO Nº ${order.id}*`,
+    docHeader,
     ``,
     `*Cliente:* ${order.clientName || 'Não informado'}`,
     `*Data:* ${order.serviceDate || todayBrDate()}`,
-    `*Técnico:* ${order.technicianName || 'Click Door'}`,
-    `*Status:* ${(STATUS_META[order.status]?.label || order.status)}`,
+    `*Responsável Técnico:* ${order.technicianName || 'Click Door'}`,
+    `*Status:* ${isNewEquip ? 'Orçamento (Equipamento Novo)' : isEstimate ? 'Orçamento (Manutenção)' : STATUS_META[order.status]?.label || order.status}`,
     ``
   ];
 
@@ -252,9 +276,13 @@ export function buildWhatsAppUrl(order) {
   if (doors.length > 0) {
     lines.push(`*Equipamentos (${doors.length}):*`);
     doors.forEach((d, idx) => {
-      lines.push(`• Porta #${idx + 1}: ${d.locationName || d.doorType || 'Porta Automática'}`);
-      if (d.diagnosis) lines.push(`  Diagnóstico: ${d.diagnosis}`);
-      if (d.technicalDescription) lines.push(`  Serviço: ${d.technicalDescription}`);
+      lines.push(`• Equipamento #${idx + 1}: ${d.locationName || d.doorType || 'Porta Automática'}`);
+      if (d.doorType) lines.push(`  Tipo: ${d.doorType}`);
+      if (isNewEquip && d.glassAndFinish) lines.push(`  Vidro / Acabamento: ${d.glassAndFinish}`);
+      if (!isNewEquip && d.diagnosis) lines.push(`  Diagnóstico: ${d.diagnosis}`);
+      if (d.technicalDescription) {
+        lines.push(`  ${isNewEquip ? 'Especificações' : 'Serviço'}: ${d.technicalDescription}`);
+      }
     });
     lines.push('');
   }
@@ -266,6 +294,12 @@ export function buildWhatsAppUrl(order) {
     lines.push(`*Valor Total:* ${formatBRL(totals.effectiveTotal)}`);
   }
 
+  if (isNewEquip && order.deliveryTerm) {
+    lines.push(`*Prazo de Entrega/Instalação:* ${order.deliveryTerm}`);
+  }
+  if (isNewEquip && order.paymentTerms) {
+    lines.push(`*Condições de Pagamento:* ${order.paymentTerms}`);
+  }
   if (isEstimate && order.quoteValidityDays) {
     lines.push(`_Validade da proposta: ${order.quoteValidityDays} dias._`);
   }
